@@ -67,6 +67,14 @@ export class PokerSettings {
       hint: "POKER.Settings.TableColorHint",
       scope:"world", config:false, type:String, default:"#1a5c2a",
     });
+    // Сукно круглого стола: зелёное или бордо (видят все, меняет ГМ)
+    game.settings.register(MODULE_ID, "tableFelt", {
+      scope:"world", config:false, type:String, default:"green",
+      onChange: () => {
+        for (const a of [window._pokerApp, window._bjApp, window._durakApp, window._unoApp])
+          if (a?.rendered) (a._rerender ?? a._draw)?.call(a);
+      },
+    });
     // ── Stakes (poker & blackjack): toy chips by default ──────
     game.settings.register(MODULE_ID, "stakesMode", {
       scope:"world", config:false, type:String, default:"none",
@@ -201,9 +209,10 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
       </div>`;
     }).join("");
 
-    const swatches = feltPresets.map(p =>
-      `<div class="cswatch${p.color===feltColor?" selected":""}" title="${p.label}"
-            data-color="${p.color}" style="background:${p.color}"></div>`
+    const felt = game.settings.get(MODULE_ID, "tableFelt") === "bordo" ? "bordo" : "green";
+    const swatches = [["green", "top-a"], ["bordo", "top-b"]].map(([k, img]) =>
+      `<div class="cswatch felt-opt${k===felt?" selected":""}" data-felt="${k}" title="${L(`Settings.Felt_${k}`)}"
+            style="background:url('modules/burn-gambling/poker/assets/table/${img}.webp') center/240% no-repeat"></div>`
     ).join("");
 
     return `<div class="pset-scroll" style="padding:16px;background:#0d1a0f;color:#e8d9a0;font-family:'IM Fell English SC',serif">
@@ -222,11 +231,6 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
       ${isGM ? `<div class="pset-group">
         <label>🟢 ${L("Settings.FeltLabel")} <span style="font-size:.75em;color:#70a060">${L("Settings.ForAll")}</span></label>
         <div class="color-swatches">${swatches}</div>
-        <div class="color-custom">
-          <label>${L("Settings.CustomColor")}</label>
-          <input type="color" id="felt-custom-color" value="${feltColor}">
-          <button id="felt-apply-custom" class="sm b">${L("Settings.Apply")}</button>
-        </div>
       </div>` : ""}
 
       <div class="pset-group">
@@ -287,19 +291,13 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
       });
     });
 
-    el.querySelectorAll(".cswatch").forEach(sw => {
+    let _felt = game.settings.get(MODULE_ID, "tableFelt");
+    el.querySelectorAll(".felt-opt").forEach(sw => {
       sw.addEventListener("click", () => {
-        el.querySelectorAll(".cswatch").forEach(s => s.classList.remove("selected"));
+        el.querySelectorAll(".felt-opt").forEach(s => s.classList.remove("selected"));
         sw.classList.add("selected");
-        _color = sw.dataset.color;
-        const picker = el.querySelector("#felt-custom-color");
-        if (picker) picker.value = _color;
+        _felt = sw.dataset.felt;
       });
-    });
-
-    el.querySelector("#felt-apply-custom")?.addEventListener("click", () => {
-      const c = el.querySelector("#felt-custom-color")?.value;
-      if (c) { el.querySelectorAll(".cswatch").forEach(s => s.classList.remove("selected")); _color = c; }
     });
 
     el.querySelector("#pset-save")?.addEventListener("click", async () => {
@@ -324,7 +322,8 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
       });
       // Цвет стола — настройка мира «для всех»: у игрока на неё нет прав,
       // раньше сохранение падало и окно не закрывалось. Секция у него скрыта.
-      if (game.user.isGM) await PokerSettings.setFeltColor(_color);
+      if (game.user.isGM && _felt !== game.settings.get(MODULE_ID, "tableFelt"))
+        await game.settings.set(MODULE_ID, "tableFelt", _felt);
       ui.notifications.info(L("Settings.Saved"));
       this.close();
     });

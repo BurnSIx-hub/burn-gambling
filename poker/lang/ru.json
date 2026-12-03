@@ -473,5 +473,15 @@
   "POKER.UNO.NoSecondCard": "Нет второй карты с тем же числом",
   "POKER.UNO.Quit": "Выйти",
   "POKER.UNO.QuitTip": "Выйти из партии, сбросив все карты",
-  "POKER.UNO.QuitConfirm": "Точно выйти из партии? Карты уйдут в сброс."
+  "POKER.UNO.QuitConfirm": "Точно выйти из партии? Карты уйдут в сброс.",
+
+  "POKER.Table.Dealer": "Дилер",
+  "POKER.Table.FeltToggle": "Сукно: зелёное / бордо (для всех)",
+  "POKER.Table.Log": "Журнал",
+  "POKER.Table.Turn": "ходит…",
+  "POKER.Table.Fold": "пас",
+  "POKER.Table.Winner": "выиграл",
+  "POKER.Table.You": "вы",
+  "POKER.Settings.Felt_green": "Зелёное сукно",
+  "POKER.Settings.Felt_bordo": "Бордо с кожаным бортом"
 }

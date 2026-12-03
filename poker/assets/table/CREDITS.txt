@@ -1,0 +1,3 @@
+Table props (chairs, mug, pouch, chalice, candle, bottle, dagger, coin) are renders of
+"Fantasy Props MegaKit" by Quaternius (https://quaternius.com), CC0 1.0.
+Floor, table tops, card face and dealer chip are original Blender renders made for this module.

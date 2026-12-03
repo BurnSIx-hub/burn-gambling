@@ -5,6 +5,7 @@
 import { BlackjackGame, bjInitialState, bjTotal, fmt } from "./blackjack-game.mjs";
 import { PokerSettings } from "./poker-settings.mjs";
 import { setDisplayStakes } from "./currency.mjs";
+import { stageHTML, hudHTML, bindHud, fitStage, feltTool, actorImg } from "./table-stage.mjs";
 
 const MODULE_ID = "poker-table-vtt";
 const esc = s => foundry.utils.escapeHTML(String(s ?? ""));
@@ -14,7 +15,7 @@ const L  = (k)    => game.i18n.localize(`POKER.${k}`);
 const LF = (k, d) => game.i18n.format(`POKER.${k}`, d);
 
 export class BlackjackApp extends foundry.applications.api.ApplicationV2 {
-  constructor() { super(); this._S = bjInitialState(); window._bjApp = this; }
+  constructor() { super(); this._S = bjInitialState(); this._panel = null; window._bjApp = this; }
 
   static DEFAULT_OPTIONS = {
     id: "blackjack-app",
@@ -49,6 +50,7 @@ export class BlackjackApp extends foundry.applications.api.ApplicationV2 {
     const skin = PokerSettings.getCardSkin();
 
     if (S.phase==="setup") {
+      root.classList.remove("cg-mode");
       root.innerHTML = `<div class="wait-screen"><div class="wt">♠ BLACKJACK ♠</div>
         <div class="ws">${L("BJ.WaitStart")}</div><div class="wait-spin">🃏</div></div>`;
       return;
@@ -66,14 +68,19 @@ export class BlackjackApp extends foundry.applications.api.ApplicationV2 {
     const curIdx = S.currentPlayerIdx;
     const isMyTurn = S.phase==="playing" && curIdx===myIdx && myP && !myP.done;
 
-    // Dealer section
+    // Дилер — в середине стола: его карты, сумма и банк
     const dealerTotal = S.dealer.hidden ? "?" : bjTotal(S.dealer.hand);
     const bankLow = S.dealerBank < 20;
     const dealerCards = S.dealer.hand.map((c,i) =>
       (i===1 && S.dealer.hidden) ? `<div class="poker-card back skin-${skin}"></div>` : this._card(c)
     ).join("");
+    const center = `<div class="cg-bj-dealer">
+      <div class="hand-cards">${dealerCards || `<div class="cg-center-empty">${L("BJ.Dealer")}</div>`}</div>
+      <div><span class="cg-bj-total">${L("BJ.Dealer")} · ${dealerTotal}</span>
+        <span class="cg-bj-total${bankLow?" bust":""}">${L("P.Bank")} ${fmt(S.dealerBank)}</span></div>
+    </div>`;
 
-    // Players
+    const viewer = myIdx>=0 ? myIdx : 0;
     const seats = S.players.map((p,i) => {
       const isTurn = S.phase==="playing" && i===curIdx;
       const isMe = p.userId===game.user.id || i===myIdx;
@@ -81,50 +88,40 @@ export class BlackjackApp extends foundry.applications.api.ApplicationV2 {
       if (isTurn) cls+=" active";
       if (p.busted) cls+=" folded";
       if (p.isWinner) cls+=" winner";
-      if (isMe&&!p.busted&&!p.isWinner) cls+=" is-me";
+      if (isMe) cls+=" is-me";
       const showCards = isGM || isMe || S.phase==="result" || S.phase==="dealer";
-      const actor = p.actorId ? game.actors.get(p.actorId) : null;
-      const av = actor?.img&&!actor.img.includes("mystery-man")
-        ? `<img class="player-avatar" src="${esc(actor.img)}">`
-        : `<div class="player-av-ph">🧙</div>`;
       const total = bjTotal(p.hand);
-      const userObj = p.userId ? game.users.get(p.userId) : null;
-      return `<div class="${cls}">
-        <div class="player-header">${av}
-          <div class="player-info">
-            <div class="player-name">${esc(p.name)}${isMe?'<span style="font-size:.6em;color:#4090ff"> ◀</span>':""}</div>
-            ${userObj?`<div class="player-tag">👤 ${esc(userObj.name)}</div>`:`<div class="player-tag" style="color:#ffb840">🤖 NPC</div>`}
-          </div>
-        </div>
-        <div class="player-status">
-          ${p.bet>0?`${L("BJ.BetLabel")} <span class="pp">${fmt(p.bet)}</span> &nbsp;|&nbsp; `:""}
-          <span class="pp">${fmt(p.platinum)}</span>
-        </div>
-        ${p.result?`<div class="player-bets" style="color:${p.isWinner?"#80ff80":p.isPush?"#f0c040":"#ff8080"}">${p.result}</div>`:""}
-        <div class="hand-cards">
-          ${p.hand.map(c=>this._card(c, !showCards, skin)).join("")}
-          ${p.hand.length>0&&showCards?`<div class="bj-total ${total>21?"bust":total===21?"bj21":""}">${total>21?"💥":total===21?"🎯":""}${total}</div>`:""}
-        </div>
-        ${this._seatControls(S, p, i, isTurn, isGM, isMe)}
-      </div>`;
-    }).join("");
+      const tags = [
+        isTurn ? `<span class="cg-tag">${L("Table.Turn")}</span>` : "",
+        p.hand.length && showCards ? `<span class="cg-tag${total>21?" warn":total===21?" good":""}">${total}</span>` : "",
+        !p.userId && isGM ? `<span class="cg-tag dim">NPC</span>` : "",
+      ];
+      const extra = [
+        p.result ? `<div style="color:${p.isWinner?"#bfe3a0":p.isPush?"#f0cf86":"#f0a070"}">${esc(p.result)}</div>` : "",
+        this._seatControls(S, p, i, isTurn, isGM, isMe),
+      ].join("");
+      return {
+        cls, img: actorImg(p.actorId), name: p.name+(isMe?` (${L("Table.You")})`:""),
+        gold: fmt(p.platinum),
+        tags, kind: "poker", extra, bet: p.bet>0 ? fmt(p.bet) : "",
+        hand: p.hand.map(c=>this._card(c, !showCards, skin)),
+      };
+    });
 
-    root.innerHTML = `
-      <div id="poker-title">♠ BLACKJACK ♠${isGM?'<span class="gm-badge">GM</span>':""}</div>
-      <div id="poker-body">
-        ${this._sidebar()}
-        <div id="poker-main">
-          <div id="bj-dealer">
-            <div class="bj-dealer-label">${L("BJ.Dealer")} &nbsp; <span class="bj-dealer-total">${dealerTotal}</span>
-          <span id="bj-dealer-bank" class="${bankLow?'low':''}">${L("P.Bank")} ${fmt(S.dealerBank)}</span></div>
-            <div class="hand-cards" style="justify-content:center">${dealerCards}</div>
-          </div>
-          <div id="bj-players">${seats}</div>
-        </div>
-      </div>
-      <div id="controls">${this._controls(S, myP, myIdx, isMyTurn, isGM)}</div>
-      <div id="log-area">${S.log.slice(0,20).map(l=>`<div>${esc(l)}</div>`).join("")}</div>
-    `;
+    const stage = stageHTML({ seats, viewer, center, maxHand: 3 });
+    const hud = hudHTML({
+      title: "Blackjack", info: "", last: esc(S.log?.[0] ?? ""),
+      panels: {
+        log:   { icon:"fa-solid fa-scroll", title:L("Table.Log"), html:S.log.slice(0,40).map(l=>`<div>${esc(l)}</div>`).join("") },
+        rules: { icon:"fa-solid fa-book",   title:L("BJ.Rules"),  html:this._sidebar() },
+      },
+      open: this._panel, tools: feltTool(),
+      actions: this._controls(S, myP, myIdx, isMyTurn, isGM),
+    });
+    root.classList.add("cg-mode");
+    root.innerHTML = stage + hud;
+    fitStage(root);
+    bindHud(root, this._panel, (k)=>{ this._panel=k; this._draw(); });
     this._bind(root, S, myIdx, isMyTurn);
   }
 
@@ -141,17 +138,17 @@ export class BlackjackApp extends foundry.applications.api.ApplicationV2 {
     if (S.phase==="betting" && p.bet===0 && !p.sittingOut) {
       if (isMe || (isGM && !p.userId)) {
         return `<div class="npc-controls">
-          <input type="text" class="bj-bet-inp" data-idx="${i}" placeholder="${L("BJ.BetBtn")}" style="width:90px">
-          <button class="bj-bet-btn g" data-idx="${i}">${L("BJ.PlaceBetBtn")}</button>
+          <input type="text" class="bj-bet-inp" data-idx="${i}" placeholder="${L("BJ.BetBtn")}">
+          <button class="bj-bet-btn sm g" data-idx="${i}">${L("BJ.PlaceBetBtn")}</button>
         </div>`;
       }
     }
     // Playing phase — NPC controls for GM
     if (isTurn && isGM && !p.userId && !p.done) {
       return `<div class="npc-controls">
-        <button class="npc-act g" data-idx="${i}" data-act="hit">${L("BJ.NpcHit")}</button>
-        <button class="npc-act b" data-idx="${i}" data-act="stand">${L("BJ.NpcStand")}</button>
-        ${p.hand.length===2?`<button class="npc-act o" data-idx="${i}" data-act="double">×2</button>`:""}
+        <button class="npc-act sm g" data-idx="${i}" data-act="hit">${L("BJ.NpcHit")}</button>
+        <button class="npc-act sm" data-idx="${i}" data-act="stand">${L("BJ.NpcStand")}</button>
+        ${p.hand.length===2?`<button class="npc-act sm o" data-idx="${i}" data-act="double">×2</button>`:""}
       </div>`;
     }
     return "";
@@ -187,8 +184,7 @@ export class BlackjackApp extends foundry.applications.api.ApplicationV2 {
   }
 
   _sidebar() {
-    return `<div id="combo-guide" style="width:150px">
-      <h3>${L("BJ.Rules")}</h3>
+    return `<div id="combo-guide">
       <div class="combo-item"><div class="combo-rank">21</div><div><div class="combo-name">${L("BJ.ResBlackjack")}</div><div class="combo-desc">${L("BJ.RuleBJDesc")}</div></div></div>
       <div class="combo-item"><div class="combo-rank">W</div><div><div class="combo-name">${L("BJ.ResWin")}</div><div class="combo-desc">${L("BJ.RuleWinDesc")}</div></div></div>
       <div class="combo-item"><div class="combo-rank">=</div><div><div class="combo-name">${L("BJ.ResPush")}</div><div class="combo-desc">${L("BJ.RulePushDesc")}</div></div></div>

@@ -4,6 +4,7 @@
 
 import { DurakGame, durakInitialState } from "./durak-game.mjs";
 import { PokerSettings }                from "./poker-settings.mjs";
+import { stageHTML, hudHTML, bindHud, fitStage, feltTool, actorImg } from "./table-stage.mjs";
 
 const MODULE_ID = "poker-table-vtt";
 const esc = s => foundry.utils.escapeHTML(String(s ?? ""));
@@ -17,6 +18,7 @@ export class DurakApp extends foundry.applications.api.ApplicationV2 {
     super();
     this._S = durakInitialState();
     this._showOthersCards = true;
+    this._panel = null;
     window._durakApp = this;
   }
 
@@ -59,6 +61,7 @@ export class DurakApp extends foundry.applications.api.ApplicationV2 {
     const isGM = game.user.isGM;
 
     if (S.phase === "setup") {
+      root.classList.remove("cg-mode");
       root.innerHTML = `<div class="wait-screen">
         <div class="wt">${L("DK.WaitTitle")}</div>
         <div class="ws">${L("BJ.WaitStart")}</div>
@@ -80,19 +83,15 @@ export class DurakApp extends foundry.applications.api.ApplicationV2 {
     const isDefender = myIdx === S.defenderIdx;
     const isTranslator = (S.translators ?? []).includes(myIdx);
 
-    const trumpHTML = S.trump ? `
-      <div style="text-align:center;margin-bottom:8px">
-        <span style="color:#c8a050;font-size:.9em">${L("DK.TrumpLabel")}</span>
-        ${this._card(S.trump, false, skin)}
-        <span style="font-size:1.4em">${S.trumpSuit}</span>
-      </div>` : "";
-
-    const deckHTML = `<div style="text-align:center;color:#a0c870;font-size:.9em;margin-bottom:6px">
-      ${LF("DK.DeckCount",{n:S.deck.length})}</div>`;
+    const trumpHTML = `<div class="cg-trump">
+      ${S.trump ? this._card(S.trump, false, skin) : ""}
+      <span>${S.trumpSuit ? `${L("DK.TrumpLabel")} ${S.trumpSuit}` : ""}</span>
+      <span>${LF("DK.DeckCount",{n:S.deck.length})}</span>
+    </div>`;
 
     const visToggle = isGM ? `
-      <div style="margin-top:10px;padding:6px 0;border-top:1px solid #2a4020">
-        <label style="font-size:.8em;color:#7a9060;cursor:pointer;display:flex;align-items:center;gap:6px">
+      <div style="margin-top:8px;padding-top:6px;border-top:1px solid #302831">
+        <label style="cursor:pointer;display:flex;align-items:center;gap:6px">
           <input type="checkbox" id="dk-show-others" ${this._showOthersCards ? "checked" : ""}>
           <span>${L("DK.ShowOthers")}</span>
         </label>
@@ -103,7 +102,7 @@ export class DurakApp extends foundry.applications.api.ApplicationV2 {
       : `<div class="combo-item"><div class="combo-rank">+</div><div><div class="combo-name">${L("DK.RuleThrowName")}</div><div class="combo-desc">${L("DK.RuleThrowDesc")}</div></div></div>`;
 
     const tableCards = S.table.length === 0
-      ? `<div style="color:#4a6a4a;font-size:.85em;letter-spacing:2px">${L("DK.EmptyTable")}</div>`
+      ? `<div class="cg-center-empty">${L("DK.EmptyTable")}</div>`
       : S.table.map((slot, ti) => `
           <div class="durak-slot">
             ${this._card(slot.attack, false, skin)}
@@ -117,7 +116,7 @@ export class DurakApp extends foundry.applications.api.ApplicationV2 {
     const existingRanks = S.table.flatMap(t=>[t.attack?.rank, t.defense?.rank]).filter(Boolean);
     const noBeatenCards = !S.table.some(t => t.defense !== null);
 
-    const players = S.players.map((p, i) => {
+    const seats = S.players.map((p, i) => {
       const isMeP  = p.userId === game.user.id || i === myIdx;
       const isNPC  = !p.userId;
       let showHand;
@@ -177,55 +176,46 @@ export class DurakApp extends foundry.applications.api.ApplicationV2 {
         }
 
         return this._card(c, false, skin);
-      }).join("");
+      });
 
-      return `<div class="${cls}">
-        <div class="player-header">${av}
-          <div class="player-info">
-            <div class="player-name">${esc(p.name)}
-              ${isAtt ? '<span class="npc-badge" style="background:rgba(200,100,0,.3);border-color:#cc6600;color:#ffaa40">⚔ATK</span>' : ""}
-              ${isDef ? '<span class="npc-badge" style="background:rgba(0,100,200,.3);border-color:#0066cc;color:#80b0ff">🛡DEF</span>' : ""}
-              ${(S.translators??[]).includes(i) && !isDef ? '<span class="npc-badge" style="background:rgba(0,60,180,.3);border-color:#0055cc;color:#80a0ff">↩</span>' : ""}
-              ${p.outOfGame ? `<span class="npc-badge" style="background:rgba(0,150,0,.3);border-color:#009900;color:#80ff80">${L("DK.OutBadge")}</span>` : ""}
-              ${S.phase === "gameover" && p.name === S.loser ? `<span class="gm-badge">${L("DK.FoolBadge")}</span>` : ""}
-            </div>
-            ${userObj ? `<div class="player-tag">👤 ${esc(userObj.name)}</div>`
-                      : `<div class="player-tag" style="color:#ffb840">🤖 NPC</div>`}
-          </div>
-        </div>
-        <div class="player-status">${p.outOfGame ? L("DK.OutOfGame") : LF("DK.CardsN",{n:p.hand.length})}</div>
-        <div class="hand-cards">${handHTML}</div>
-        ${isGM && isNPC && !p.outOfGame ? this._npcControls(i, S) : ""}
-      </div>`;
-    }).join("");
+      const tags = [
+        isAtt ? `<span class="cg-tag warn">⚔ ${L("DK.PhaseAttack")}</span>` : "",
+        isDef ? `<span class="cg-tag cold">🛡 ${L("DK.PhaseDefend")}</span>` : "",
+        (S.translators??[]).includes(i) && !isDef ? `<span class="cg-tag cold">↩</span>` : "",
+        p.outOfGame ? `<span class="cg-tag good">${L("DK.OutBadge")}</span>` : "",
+        S.phase === "gameover" && p.name === S.loser ? `<span class="cg-tag warn">${L("DK.FoolBadge")}</span>` : "",
+        isNPC && isGM ? `<span class="cg-tag dim">NPC</span>` : "",
+      ];
+      return {
+        cls, img: actorImg(p.actorId), name: p.name + (isMeP ? ` (${L("Table.You")})` : ""),
+        gold: LF("DK.CardsN",{n:p.hand.length}), tags, kind: "poker",
+        hand: handHTML, extra: isGM && isNPC && !p.outOfGame ? this._npcControls(i, S) : "",
+      };
+    });
 
-    const banner = S.phase === "gameover"
-      ? `<div id="result-banner" style="display:block">${LF("DK.FoolBanner",{name:esc(S.loser)})}</div>` : "";
-
-    root.innerHTML = `
-      <div id="poker-title">${titleName}${isGM ? '<span class="gm-badge">GM</span>' : ""}</div>
-      <div id="poker-body">
-        <div id="combo-guide" style="width:160px">
-          <h3>${L("BJ.Rules")}</h3>
-          ${trumpHTML}${deckHTML}
+    const viewer = myIdx >= 0 ? myIdx : 0;
+    const stage = stageHTML({ seats, viewer, center: trumpHTML + tableCards, maxHand: 4 });
+    const rules = `<div id="combo-guide">
           <div class="combo-item"><div class="combo-rank">⚔</div><div><div class="combo-name">${L("DK.PhaseAttack")}</div><div class="combo-desc">${L("DK.RuleAttackDesc")}</div></div></div>
           <div class="combo-item"><div class="combo-rank">🛡</div><div><div class="combo-name">${L("DK.PhaseDefend")}</div><div class="combo-desc">${L("DK.RuleDefendDesc")}</div></div></div>
           <div class="combo-item"><div class="combo-rank">📥</div><div><div class="combo-name">${L("DK.PhaseTake")}</div><div class="combo-desc">${L("DK.RuleTakeDesc")}</div></div></div>
           ${rulesExtra}
           ${visToggle}
-        </div>
-        <div id="poker-main">
-          ${banner}
-          <div id="table-area" style="min-height:160px;margin-bottom:10px">
-            <div id="table-label">${L("DK.TableLabel")}</div>
-            <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;padding:10px;min-height:120px;align-items:center">${tableCards}</div>
-          </div>
-          <div id="players-area">${players}</div>
-        </div>
-      </div>
-      <div id="controls">${this._controls(S, myIdx, isAttacker, isDefender, isTranslator, isGM)}</div>
-      <div id="log-area">${S.log.slice(0,25).map(l=>`<div>${esc(l)}</div>`).join("")}</div>
-    `;
+        </div>`;
+    const hud = hudHTML({
+      title: titleName, last: esc(S.log?.[0] ?? ""),
+      banner: S.phase === "gameover" ? LF("DK.FoolBanner",{name:esc(S.loser)}) : "",
+      panels: {
+        log:   { icon:"fa-solid fa-scroll", title:L("Table.Log"), html:S.log.slice(0,40).map(l=>`<div>${esc(l)}</div>`).join("") },
+        rules: { icon:"fa-solid fa-book",   title:L("BJ.Rules"),  html:rules },
+      },
+      open: this._panel, tools: feltTool(),
+      actions: this._controls(S, myIdx, isAttacker, isDefender, isTranslator, isGM),
+    });
+    root.classList.add("cg-mode");
+    root.innerHTML = stage + hud;
+    fitStage(root);
+    bindHud(root, this._panel, (k)=>{ this._panel = k; this._draw(); });
     this._bind(root, S, myIdx, isAttacker, isDefender, isGM);
   }
 
@@ -244,20 +234,20 @@ export class DurakApp extends foundry.applications.api.ApplicationV2 {
 
     if (isDef && unbeaten > 0) {
       let html = `<div class="npc-controls">
-        <button class="npc-act r sm" data-act="take" data-idx="${playerIdx}">📥 ${L("DK.PhaseTake")}</button>`;
+        <button class="npc-act sm r" data-act="take" data-idx="${playerIdx}">📥 ${L("DK.PhaseTake")}</button>`;
       // Translate button for переводной NPC
       if (S.variant === "perevodny" && !S.table.some(t=>t.defense)) {
         const attackRanks = S.table.map(t=>t.attack.rank);
         const defP = S.players[playerIdx];
         if (defP?.hand.some(c => attackRanks.includes(c.rank))) {
-          html += `<button class="npc-act b sm" data-act="translate-auto" data-idx="${playerIdx}">${L("DK.Translate")}</button>`;
+          html += `<button class="npc-act sm" data-act="translate-auto" data-idx="${playerIdx}">${L("DK.Translate")}</button>`;
         }
       }
       return html + `</div>`;
     }
     if (isAtt && !isDef && unbeaten === 0 && S.table.length > 0)
       return `<div class="npc-controls">
-        <button class="npc-act b sm" data-act="pass" data-idx="${playerIdx}">${L("DK.NpcPass")}</button></div>`;
+        <button class="npc-act sm" data-act="pass" data-idx="${playerIdx}">${L("DK.NpcPass")}</button></div>`;
     return "";
   }
 
@@ -265,7 +255,7 @@ export class DurakApp extends foundry.applications.api.ApplicationV2 {
     if (S.phase === "gameover") {
       if (!isGM) return `<div class="hint" style="padding:8px">${L("DK.WaitingGM")}</div>`;
       return `<div class="btn-row">
-        <button id="dkbtn-rematch" class="g" style="font-size:1.05em;padding:10px 24px">${L("DK.RematchBtn")}</button>
+        <button id="dkbtn-rematch" class="g">${L("DK.RematchBtn")}</button>
         <button id="dkbtn-newgame" class="b">${L("DK.NewGameBtn")}</button>
         <button id="dkbtn-lobby">${L("DK.ChangeGameBtn")}</button>
       </div>`;
@@ -283,7 +273,7 @@ export class DurakApp extends foundry.applications.api.ApplicationV2 {
     }
     if (isDefender) {
       if (unbeaten > 0)
-        h += `<div class="btn-row"><button id="dkbtn-take" class="r" style="font-size:1.2em;padding:10px 30px">${L("DK.TakeBtn")}</button></div>`;
+        h += `<div class="btn-row"><button id="dkbtn-take" class="r">${L("DK.TakeBtn")}</button></div>`;
       if (S.variant === "perevodny" && !S.table.some(t=>t.defense) && S.table.length > 0)
         h += `<div class="hint" style="padding:4px">${L("DK.HintTranslate")}</div>`;
       h += `<div class="hint" style="padding:4px">${L("DK.HintDefend")}</div>`;

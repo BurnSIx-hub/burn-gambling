@@ -473,5 +473,15 @@
   "POKER.UNO.NoSecondCard": "No second card with the same number",
   "POKER.UNO.Quit": "Quit",
   "POKER.UNO.QuitTip": "Leave the game, discarding all cards",
-  "POKER.UNO.QuitConfirm": "Really leave the game? Your cards go to the discard pile."
+  "POKER.UNO.QuitConfirm": "Really leave the game? Your cards go to the discard pile.",
+
+  "POKER.Table.Dealer": "Dealer",
+  "POKER.Table.FeltToggle": "Felt: green / bordeaux (for everyone)",
+  "POKER.Table.Log": "Log",
+  "POKER.Table.Turn": "to act…",
+  "POKER.Table.Fold": "fold",
+  "POKER.Table.Winner": "winner",
+  "POKER.Table.You": "you",
+  "POKER.Settings.Felt_green": "Green felt",
+  "POKER.Settings.Felt_bordo": "Bordeaux with leather rail"
 }

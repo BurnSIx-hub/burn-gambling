@@ -6,6 +6,7 @@
 import { PokerGame, fmt, initialState } from "./poker-game.mjs";
 import { PokerSettings }                from "./poker-settings.mjs";
 import { getStakesConfig, setDisplayStakes, isCurrencyMode, getActorFunds } from "./currency.mjs";
+import { stageHTML, hudHTML, bindHud, fitStage, feltTool, actorImg, PotCoins } from "./table-stage.mjs";
 
 const MODULE_ID   = "poker-table-vtt";
 const MAX_PLAYERS = 6;
@@ -34,7 +35,8 @@ export class PokerApp extends foundry.applications.api.ApplicationV2 {
     super();
     this._S = initialState();
     window._pokerApp = this;
-    this._tab = "game"; // "game" | "history"
+    this._panel = null;   // открытая панель: "log" | "rules" | "history"
+    this._coins = new PotCoins();
   }
 
   static DEFAULT_OPTIONS = {
@@ -76,6 +78,7 @@ export class PokerApp extends foundry.applications.api.ApplicationV2 {
     const skin=PokerSettings.getCardSkin();
 
     if(S.phase==="setup"){
+      root.classList.remove("cg-mode"); this._coins.reset();
       if(game.user.isGM){ root.innerHTML=this._renderSetup(); this._bindSetup(root); }
       else root.innerHTML=`<div class="wait-screen">
         <div class="wt">⚜ POKER TABLE ⚜</div>
@@ -88,34 +91,35 @@ export class PokerApp extends foundry.applications.api.ApplicationV2 {
     const myP=myIdx>=0?S.players[myIdx]:null;
     const bidx=this._bettorIdx(S);
     const isMyTurn=S.phase==="betting"&&bidx===myIdx&&myP&&!myP.folded&&!myP.allIn;
+    const viewer=myIdx>=0?myIdx:0;
 
-    const tabs=`<div id="poker-tabs">
-      <span class="ptab${this._tab==="game"?" active":""}" data-tab="game">${L("P.TabGame")}</span>
-      <span class="ptab${this._tab==="history"?" active":""}" data-tab="history">${L("P.TabHistory")}</span>
-    </div>`;
-
-    let main="";
-    if(this._tab==="history"){
-      main=this._renderHistory(S);
-    } else {
-      main=`
-        <div id="poker-body">
-          ${this._sidebar()}
-          <div id="poker-main">
-            ${S.resultBanner?`<div id="result-banner" style="display:block">${esc(S.resultBanner)}</div>`:""}
-            <div id="phase-label">— ${this._pl(S.phase)} — &nbsp;
-              ${S.roundNum?`<span style="font-size:.7em;color:#7a9060">${LF("P.Round",{n:S.roundNum})}</span>`:""}
-            </div>
-            ${this._table(S,skin)}
-          </div>
-        </div>
-        <div id="controls">${this._controls(S,myIdx,myP,bidx,isMyTurn)}</div>
-        <div id="log-area">${S.log.slice(0,25).map(l=>`<div>${esc(l)}</div>`).join("")}</div>`;
-    }
-
-    root.innerHTML=`<div id="poker-title">⚜ POKER ⚜${game.user.isGM?'<span class="gm-badge">GM</span>':""}</div>${tabs}${main}`;
-    this._bindTabs(root);
-    if(this._tab==="game") this._bindGame(root,S,myIdx,isMyTurn);
+    const center=S.community.length
+      ?S.community.map(c=>this._card(c,false,skin)).join("")
+      :`<div class="cg-center-empty">${L("P.WaitFlop")}</div>`;
+    const stage=stageHTML({
+      seats:S.players.map((p,i)=>this._seatData(p,i,S,skin,i===viewer)),
+      viewer, center, dealerIdx:S.dealerIdx,
+      pot:S.pot, potLabel:S.pot>0?`${L("P.Bank")} ${fmt(S.pot)}`:"",
+      coins:this._coins.html(),
+    });
+    const info=[this._pl(S.phase), S.roundNum?LF("P.Round",{n:S.roundNum}):"",
+      S.smallBlindAmt?LF("P.Blinds",{sb:fmt(S.smallBlindAmt),bb:fmt(S.bigBlindAmt)}):""].filter(Boolean).join(" · ");
+    const hud=hudHTML({
+      title:"Poker", info, banner:S.resultBanner?esc(S.resultBanner):"", last:esc(S.log?.[0]??""),
+      panels:{
+        log:{icon:"fa-solid fa-scroll",title:L("Table.Log"),html:S.log.slice(0,40).map(l=>`<div>${esc(l)}</div>`).join("")},
+        rules:{icon:"fa-solid fa-book",title:L("P.CombosHeader"),html:this._sidebar()},
+        history:{icon:"fa-solid fa-clock-rotate-left",title:L("P.TabHistory"),html:this._renderHistory(S)},
+      },
+      open:this._panel, tools:feltTool(),
+      actions:this._controls(S,myIdx,myP,bidx,isMyTurn),
+    });
+    root.classList.add("cg-mode");
+    root.innerHTML=stage+hud;
+    fitStage(root);
+    this._coins.sync(root,S.pot,S.players.map(p=>p.platinum),viewer,S.bigBlindAmt||0);
+    bindHud(root,this._panel,(k)=>{this._panel=k;this._rerender();});
+    this._bindGame(root,S,myIdx,isMyTurn);
   }
 
   // ── History tab ───────────────────────────────────────────
@@ -136,13 +140,13 @@ export class PokerApp extends foundry.applications.api.ApplicationV2 {
       </td>
     </tr>`).join("") || "";
 
-    return `<div style="padding:14px 20px">
-      <h3 style="color:#f0c040;font-family:'Cinzel Decorative',cursive;margin:0 0 10px">${L("P.HistStats")}</h3>
+    return `<div>
+      <h3 style="margin:0 0 6px;font-size:13px">${L("P.HistStats")}</h3>
       <table class="hist-table" style="width:100%;margin-bottom:18px">
         <thead><tr><th>${L("P.Player")}</th><th>${L("P.HistWon")}</th><th>${L("P.HistLost")}</th><th>${L("P.HistTotal")}</th></tr></thead>
         <tbody>${stats}</tbody>
       </table>
-      <h3 style="color:#f0c040;font-family:'Cinzel Decorative',cursive;margin:0 0 10px">${L("P.HistRounds")}</h3>
+      <h3 style="margin:0 0 6px;font-size:13px">${L("P.HistRounds")}</h3>
       ${rows?`<table class="hist-table" style="width:100%">
         <thead><tr><th>${L("P.HistRound")}</th><th>${L("P.HistWinner")}</th><th>${L("P.Bank")}</th><th>${L("P.HistCombo")}</th></tr></thead>
         <tbody>${rows}</tbody>
@@ -231,22 +235,6 @@ export class PokerApp extends foundry.applications.api.ApplicationV2 {
     });
   }
 
-  // ── Table with dealer button ──────────────────────────────
-  _table(S,skin){
-    const comm=S.community.length===0
-      ?`<span style="color:#4a6a4a;font-size:.9em;letter-spacing:2px">${L("P.WaitFlop")}</span>`
-      :S.community.map(c=>this._card(c,false,skin)).join("");
-    const seats=S.players.map((p,i)=>this._seat(p,i,S,skin)).join("");
-    return `<div id="table-area">
-      <div id="table-label">${L("P.CommunityCards")}</div>
-      <div id="community-area">${comm}</div>
-      <div id="pot-display">💰 ${L("P.Bank")} <span class="pp">${fmt(S.pot)}</span>
-        ${S.smallBlindAmt?`<span style="font-size:.75em;color:#7a9060;margin-left:12px">${LF("P.Blinds",{sb:fmt(S.smallBlindAmt),bb:fmt(S.bigBlindAmt)})}</span>`:""}
-      </div>
-      <div id="players-area">${seats}</div>
-    </div>`;
-  }
-
   _card(card,hidden,skin="classic"){
     if(hidden||!card||card.hidden)return`<div class="poker-card back skin-${skin}"></div>`;
     const red=card.suit==="♥"||card.suit==="♦";
@@ -256,14 +244,14 @@ export class PokerApp extends foundry.applications.api.ApplicationV2 {
     </div>`;
   }
 
-  _seat(p,i,S,skin){
+  _seatData(p,i,S,skin,big){
     const bidx=this._bettorIdx(S);
     const isTurn=S.phase==="betting"&&bidx===i;
     const isMe=p.userId===game.user.id;
     const isNpc=!p.userId;
-    const isDealer=i===S.dealerIdx;
-    const isSB=i===((S.dealerIdx+1)%S.players.length);
-    const isBB=i===((S.dealerIdx+2)%S.players.length);
+    const n=S.players.length;
+    const isSB=i===((S.dealerIdx+1)%n);
+    const isBB=i===((S.dealerIdx+2)%n);
     const toCall=Math.round((S.currentBetLevel-(p.roundBet||0))*100)/100;
     const needCall=!p.folded&&!p.allIn&&toCall>0&&!isTurn&&S.phase==="betting";
 
@@ -272,54 +260,42 @@ export class PokerApp extends foundry.applications.api.ApplicationV2 {
     if(p.folded)cls+=" folded";
     if(p.isWinner)cls+=" winner";
     if(needCall)cls+=" ncall";
-    if(isMe&&!p.folded&&!p.isWinner)cls+=" is-me";
+    if(isMe)cls+=" is-me";
     if(isNpc)cls+=" is-npc";
 
     const showCards=game.user.isGM||isMe||S.phase==="showdown";
-    const actor=p.actorId?game.actors.get(p.actorId):null;
-    const av=actor?.img&&!actor.img.includes("mystery-man")
-      ?`<img class="player-avatar" src="${esc(actor.img)}">`
-      :`<div class="player-av-ph">🧙</div>`;
-    const userObj=p.userId?game.users.get(p.userId):null;
-    const userTag=userObj
-      ?`<div class="player-tag">👤 ${esc(userObj.name)}</div>`
-      :`<div class="player-tag" style="color:#ffb840">🤖 NPC</div>`;
-
-    // Dealer/blind badges
-    const badges=[
-      isDealer?`<span class="dealer-chip">D</span>`:"",
-      isSB?`<span class="blind-chip sb">SB</span>`:"",
-      isBB?`<span class="blind-chip bb">BB</span>`:"",
-      isNpc?`<span class="npc-badge">NPC</span>`:"",
-    ].join("");
-
+    const tags=[
+      isTurn?`<span class="cg-tag">${L("Table.Turn")}</span>`:"",
+      p.folded?`<span class="cg-tag dim">${L("Table.Fold")}</span>`:"",
+      p.allIn?`<span class="cg-tag warn">All-in</span>`:"",
+      p.isWinner?`<span class="cg-tag good">${L("Table.Winner")}</span>`:"",
+      isSB&&n>2?`<span class="cg-tag cold">SB</span>`:"",
+      isBB?`<span class="cg-tag cold">BB</span>`:"",
+      isNpc&&game.user.isGM?`<span class="cg-tag dim">NPC</span>`:"",
+    ];
     const npcControls=(game.user.isGM&&isNpc&&isTurn&&S.phase==="betting")?`<div class="npc-controls">
       ${toCall>0
-        ?`<button class="npc-act p" data-idx="${i}" data-act="call">${L("P.Call")}</button>`
-        :`<button class="npc-act" data-idx="${i}" data-act="check">${L("P.Check")}</button>`}
-      <button class="npc-act g" data-idx="${i}" data-act="allin">🔥 All-in</button>
-      <button class="npc-act r" data-idx="${i}" data-act="fold">${L("P.FoldBtn")}</button>
+        ?`<button class="npc-act sm g" data-idx="${i}" data-act="call">${L("P.Call")}</button>`
+        :`<button class="npc-act sm" data-idx="${i}" data-act="check">${L("P.Check")}</button>`}
+      <button class="npc-act sm o" data-idx="${i}" data-act="allin">All-in</button>
+      <button class="npc-act sm r" data-idx="${i}" data-act="fold">${L("P.FoldBtn")}</button>
     </div>`:"";
-
-    return`<div class="${cls}">
-      <div class="player-header">${av}
-        <div class="player-info">
-          <div class="player-name">${esc(p.name)}${isMe?'<span style="font-size:.6em;color:#4090ff"> ◀</span>':""} ${badges}</div>
-          ${userTag}
-        </div>
-      </div>
-      <div class="player-status">${p.folded?L("P.Fold"):p.allIn?"🔥 All-In":L("P.InGame")}&nbsp;|&nbsp;<span class="pp">${fmt(p.platinum)}</span></div>
-      ${p.currentBet>0?`<div class="player-bets">${L("P.Placed")} <span class="pp">${fmt(p.currentBet)}</span></div>`:""}
-      ${p.roundBet>0?`<div class="player-bets">${L("P.RoundBet")} <span class="pp">${fmt(p.roundBet)}</span></div>`:""}
-      ${needCall?`<div class="player-ncall">${LF("P.ToCall",{n:fmt(toCall)})}</div>`:""}
-      ${p.handRank&&S.phase==="showdown"?`<div class="player-bets" style="color:#80ff80">🃏 ${p.handRank}</div>`:""}
-      <div class="hand-cards">${p.hand.map(c=>this._card(c,!showCards,skin)).join("")}</div>
-      ${npcControls}
-    </div>`;
+    const extra=[
+      needCall?`<div>${LF("P.ToCall",{n:fmt(toCall)})}</div>`:"",
+      p.handRank&&S.phase==="showdown"?`<div>${esc(p.handRank)}</div>`:"",
+      npcControls,
+    ].join("");
+    return {
+      cls, img:actorImg(p.actorId), name:p.name+(isMe?` (${L("Table.You")})`:""),
+      gold:fmt(p.platinum),
+      tags, kind:"poker", extra,
+      hand:p.folded&&!showCards?[]:p.hand.map(c=>this._card(c,!showCards,skin)),
+      bet:p.currentBet>0?fmt(p.currentBet):"",
+    };
   }
 
   _sidebar(){
-    return`<div id="combo-guide"><h3>${L("P.CombosHeader")}</h3>
+    return`<div id="combo-guide">
       ${COMBOS().map(c=>`<div class="combo-item">
         <div class="combo-rank">${c.r}</div>
         <div><div class="combo-name">${c.n}</div><div class="combo-desc">${c.d}</div></div>
@@ -376,15 +352,6 @@ export class PokerApp extends foundry.applications.api.ApplicationV2 {
       }
     }
     return h;
-  }
-
-  _bindTabs(root){
-    root.querySelectorAll(".ptab").forEach(tab=>{
-      tab.addEventListener("click",()=>{
-        this._tab=tab.dataset.tab;
-        this._rerender();
-      });
-    });
   }
 
   _bindGame(root,S,myIdx,isMyTurn){

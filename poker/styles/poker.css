@@ -672,3 +672,135 @@
   from{box-shadow:0 0 4px #ffcc40, inset 0 1px 0 rgba(255,255,255,.1)}
   to  {box-shadow:0 0 14px #ffcc40cc, inset 0 1px 0 rgba(255,255,255,.1)}
 }
+
+/* ══════════════════════════════════════════════════════════════
+   КРУГЛЫЙ СТОЛ — общая сцена карточных игр (table-stage.mjs)
+   Сцена 1344×896 масштабируется под окно (--cg-scale), интерфейс
+   поверх неё — в стиле ядра Foundry.
+   ══════════════════════════════════════════════════════════════ */
+.poker-dialog .window-content:has(> #poker-root.cg-mode){display:flex;flex-direction:column;}
+#poker-root.cg-mode{position:relative;flex:1 1 auto;height:100%;min-height:0;overflow:hidden;display:block;
+  font-family:Signika,sans-serif;font-size:14px;color:#efe6d8;
+  background:linear-gradient(rgba(8,6,5,.72),rgba(8,6,5,.72)),url('../assets/table/floor.webp') center/cover #0d0a08;}
+#poker-root .cg-stage{position:absolute;left:50%;top:50%;width:1344px;height:896px;transform:translate(-50%,-50%) scale(var(--cg-scale,1));transform-origin:50% 50%;}
+#poker-root .cg-layer{position:absolute;inset:0;background-size:100% 100%;pointer-events:none;}
+#poker-root .cg-layer:first-child{-webkit-mask-image:radial-gradient(ellipse 72% 78% at 50% 50%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 72% 78% at 50% 50%,#000 62%,transparent 100%);}
+/* тень предметов — в экранных осях, после поворота */
+#poker-root .cg-shd{position:absolute;left:0;top:0;filter:drop-shadow(7px 9px 5px rgba(0,0,0,.55));pointer-events:none;}
+#poker-root .cg-shd img{position:absolute;max-width:none;border:0;}
+#poker-root .cg-chair{z-index:1;}
+#poker-root .cg-chair img{width:112px;}
+#poker-root .cg-prop{z-index:3;}
+/* место: обёртка без своей коробки, всё внутри — в координатах сцены */
+#poker-root .cg-stage .cg-seat{display:contents;}
+#poker-root .cg-portrait,#poker-root .cg-name,#poker-root .cg-bet,#poker-root .cg-dealer,#poker-root .cg-center,#poker-root .cg-pot,#poker-root .cg-note{position:absolute;transform:translate(-50%,-50%);}
+#poker-root .cg-portrait{z-index:6;}
+#poker-root .cg-face{width:74px;height:74px;border-radius:50%;background:#1b1612 center/cover no-repeat;border:3px solid #2b2118;box-shadow:0 0 0 1px #6b5a44,0 3px 5px rgba(0,0,0,.7);transition:border-color .3s,filter .3s;}
+#poker-root .cg-noface{display:grid;place-items:center;color:#6b5a44;font-size:30px;}
+#poker-root .cg-seat.active .cg-face{border-color:#b8862e;box-shadow:0 0 0 1px #f0cf86,0 3px 5px rgba(0,0,0,.7);}
+#poker-root .cg-seat.winner .cg-face{border-color:#d9b56a;box-shadow:0 0 0 2px #f0cf86,0 0 14px rgba(240,207,134,.55);}
+#poker-root .cg-seat.ncall .cg-face{border-color:#8a4a22;}
+#poker-root .cg-seat.folded .cg-face{filter:grayscale(1) brightness(.55);}
+#poker-root .cg-seat.folded .cg-name b{color:#9b917f;}
+#poker-root .cg-tags{position:absolute;left:68px;top:-4px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;}
+#poker-root .cg-tag{font-size:11px;line-height:1.35;padding:0 7px;border-radius:3px;background:rgba(11,10,19,.9);color:#f0cf86;border:1px solid #6b5a44;white-space:nowrap;}
+#poker-root .cg-tag.dim{color:#b9ae9a;}
+#poker-root .cg-tag.warn{color:#f0a070;border-color:#8a4a22;}
+#poker-root .cg-tag.good{color:#bfe3a0;border-color:#4f6b3a;}
+#poker-root .cg-tag.cold{color:#a8c4f0;border-color:#3c5578;}
+#poker-root .cg-name{z-index:6;white-space:nowrap;text-align:center;line-height:1.1;text-shadow:0 1px 2px #000,0 0 4px #000,0 0 8px #000;pointer-events:none;}
+#poker-root .cg-name b{color:#eadcbf;font-size:14px;font-weight:600;}
+#poker-root .cg-name span{color:#d9b56a;font-size:12px;margin-left:5px;}
+#poker-root .cg-name span i{font-size:10px;margin-right:3px;}
+#poker-root .cg-extra{position:absolute;z-index:20;display:flex;flex-direction:column;align-items:center;gap:3px;max-width:210px;padding:3px 7px;font-size:12px;line-height:1.3;color:#e6d8b8;background:rgba(11,10,19,.8);border:1px solid #302831;border-radius:4px;text-align:center;}
+#poker-root .cg-extra .npc-controls{margin:2px 0 0;gap:4px;}
+#poker-root .cg-bet{z-index:12;font-size:13px;font-weight:600;color:#f3e2b8;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 4px #000;pointer-events:none;}
+#poker-root .cg-dealer{z-index:4;width:38px;height:38px;display:grid;place-items:center;background:url('../assets/table/dealerchip.webp') center/100%;filter:drop-shadow(2px 3px 2px rgba(0,0,0,.65));pointer-events:none;}
+#poker-root .cg-dealer b{font-family:'Modesto Condensed',Signika,serif;font-size:11.5px;color:#3a0d08;transform:translateY(1px);}
+#poker-root .cg-center{z-index:7;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;max-width:420px;}
+#poker-root .cg-center-empty{font-size:13px;color:rgba(234,220,191,.55);letter-spacing:1px;text-shadow:0 1px 2px #000;white-space:nowrap;}
+#poker-root .cg-note{z-index:7;font-size:13px;color:#e6d8b8;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 4px #000;pointer-events:none;}
+#poker-root .cg-pot{z-index:8;font-family:'Modesto Condensed',Signika,serif;font-size:21px;letter-spacing:.5px;color:#f3e2b8;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 5px #000;pointer-events:none;}
+#poker-root .cg-coins{position:absolute;inset:0;z-index:6;pointer-events:none;}
+#poker-root .cg-coin{position:absolute;left:0;top:0;width:22px;height:22px;background:url('../assets/table/coin.webp') center/100% 100%;filter:drop-shadow(2px 3px 1.5px rgba(0,0,0,.6));}
+#poker-root .cg-plus{position:absolute;font-size:15px;font-weight:700;color:#f0cf86;text-shadow:0 1px 2px #000,0 0 4px #000;}
+
+/* карты на столе: лицевая — текстура, рубашка — выбранный скин */
+#poker-root .cg-slot{position:absolute;}
+#poker-root .cg-slot:hover{z-index:60 !important;}
+#poker-root .cg-slot > .poker-card,#poker-root .cg-slot > .uno-card{width:100%;height:100%;margin:0;}
+#poker-root .cg-stage .poker-card{position:relative;width:48px;height:67px;border-radius:4px;box-shadow:2px 3px 5px rgba(0,0,0,.55);}
+#poker-root .cg-stage .poker-card:not(.back){display:block;background:url('../assets/table/card-face.webp') center/100% 100%;border:0;font-family:'Modesto Condensed',Georgia,serif;font-weight:700;color:#1f1a15;}
+#poker-root .cg-stage .poker-card.red:not(.back){color:#8a1c12;}
+#poker-root .cg-stage .poker-card:not(.back) .p-rank{position:absolute;left:6px;top:4px;font-size:16px;line-height:.95;}
+#poker-root .cg-stage .poker-card:not(.back) .p-suit{position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);font-family:Georgia,serif;font-size:22px;}
+#poker-root .cg-stage .big > .poker-card:not(.back) .p-rank{font-size:23px;left:7px;top:5px;}
+#poker-root .cg-stage .big > .poker-card:not(.back) .p-suit{font-size:38px;}
+#poker-root .cg-stage .poker-card.back{border-width:2px;}
+#poker-root .cg-stage .uno-card{width:48px;height:71px;border-width:2px;font-size:12px;}
+#poker-root .cg-stage .big > .uno-card{font-size:17px;border-width:3px;}
+#poker-root .cg-stage .uno-card .uno-center{font-size:1.6em;}
+
+/* блэкджек: рука дилера в середине стола */
+#poker-root .cg-bj-dealer{display:flex;flex-direction:column;align-items:center;gap:6px;}
+#poker-root .cg-bj-dealer .hand-cards{gap:6px;margin:0;flex-wrap:nowrap;}
+#poker-root .cg-bj-total{display:inline-block;min-width:26px;padding:0 6px;border-radius:3px;background:rgba(11,10,19,.85);border:1px solid #6b5a44;color:#f0cf86;font-size:13px;text-align:center;}
+#poker-root .cg-bj-total.bust{color:#f0a070;border-color:#8a4a22;}
+#poker-root .cg-bj-total.bj21{color:#bfe3a0;border-color:#4f6b3a;}
+#poker-root .cg-stage .bj-total{position:absolute;right:-30px;top:50%;transform:translateY(-50%);margin:0;width:26px;height:26px;min-width:0;font-size:12px;font-family:Signika,sans-serif;background:rgba(11,10,19,.9);border:1px solid #6b5a44;color:#f0cf86;}
+/* дурак: отбивающая карта ложится поверх атакующей со сдвигом */
+#poker-root .cg-stage .durak-slot{position:relative;display:block;width:48px;height:88px;padding:0;border:0;background:none;min-width:0;}
+#poker-root .cg-stage .durak-slot > .poker-card{position:absolute;left:0;top:0;}
+#poker-root .cg-stage .durak-slot > .poker-card + .durak-def-arrow + .poker-card{left:9px;top:20px;transform:rotate(8deg);}
+#poker-root .cg-stage .durak-slot .durak-def-arrow{display:none;}
+#poker-root .cg-stage .durak-slot .hint{position:absolute;left:50%;top:76px;transform:translateX(-50%);white-space:nowrap;font-size:11px;}
+#poker-root .cg-stage .durak-slot.selected-slot > .poker-card{outline:2px solid #f0cf86;outline-offset:1px;}
+#poker-root .cg-trump{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:#e6d8b8;text-shadow:0 1px 2px #000;}
+#poker-root .cg-trump .poker-card{transform:rotate(90deg);margin:10px 0;}
+/* UNO: колода, верхняя карта и цвет */
+#poker-root .cg-stage .uno-table{gap:26px;padding:0;min-height:0;}
+#poker-root .cg-stage .uno-card-back{width:58px;height:86px;font-size:1.2em;}
+#poker-root .cg-stage .uno-color-pill,#poker-root .cg-stage .uno-dir{font-family:Signika,sans-serif;font-size:12px;padding:1px 9px;border-radius:3px;margin:0;}
+#poker-root .cg-stage .uno-color-picker{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;margin:0;padding:10px 14px;background:rgba(11,10,19,.94);border:1px solid #6b5a44;border-radius:6px;box-shadow:0 4px 18px #000a;animation:none;white-space:nowrap;}
+#poker-root .cg-stage .uno-color-picker-title{font-family:Signika,sans-serif;font-size:14px;color:#f0cf86;letter-spacing:0;}
+#poker-root .cg-stage .uno-color-btn{font-family:Signika,sans-serif;font-size:14px;padding:6px 14px;border-width:2px;border-radius:4px;}
+
+/* ── интерфейс поверх сцены ─────────────────────────────────── */
+#poker-root .cg-hud{position:absolute;inset:0;z-index:50;pointer-events:none;}
+#poker-root .cg-hud > *{pointer-events:auto;}
+#poker-root .cg-badge{position:absolute;left:12px;top:10px;display:flex;gap:10px;align-items:baseline;padding:4px 10px;font-size:13px;color:#c9c7b8;background:rgba(11,10,19,.82);border:1px solid #302831;border-radius:4px;}
+#poker-root .cg-badge b{color:#efe6d8;font-weight:600;}
+#poker-root .cg-top{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:60%;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;}
+#poker-root .cg-last{padding:3px 12px;font-size:13px;color:#e6d8b8;text-align:center;background:rgba(11,10,19,.72);border:1px solid #302831;border-radius:4px;}
+#poker-root .cg-banner{padding:6px 18px;font-family:'Modesto Condensed',Signika,serif;font-size:20px;color:#f0cf86;text-align:center;background:rgba(11,10,19,.88);border:1px solid #b8862e;border-radius:4px;box-shadow:0 3px 12px #000a;}
+#poker-root .cg-tools{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;}
+#poker-root .cg-panel{position:absolute;left:12px;bottom:56px;width:300px;max-height:calc(100% - 120px);display:flex;flex-direction:column;background:rgba(11,10,19,.94);border:1px solid #302831;border-radius:6px;box-shadow:0 4px 18px #000a;}
+#poker-root .cg-panel h3{margin:0;padding:7px 12px;font-size:14px;font-weight:600;color:#efe6d8;border-bottom:1px solid #302831;font-family:Signika,sans-serif;letter-spacing:0;text-align:left;}
+#poker-root .cg-panel-body{overflow-y:auto;padding:8px 12px;font-size:13px;line-height:1.45;color:#c9c7b8;}
+#poker-root .cg-panel-body > div{padding:1px 0;}
+#poker-root .cg-panel #combo-guide{width:auto !important;background:none;border:0;padding:0;overflow:visible;}
+#poker-root .cg-panel #combo-guide h3{display:none;}
+#poker-root .cg-panel .combo-name{font-size:13px;color:#efe6d8;font-family:Signika,sans-serif;}
+#poker-root .cg-panel .combo-desc{font-size:12px;color:#a8a294;}
+#poker-root .cg-panel .combo-rank{background:#302831;border-color:#4b4a44;color:#f0cf86;font-size:11px;}
+#poker-root .cg-panel .hist-table{font-family:Signika,sans-serif;}
+#poker-root .cg-actions{position:absolute;right:12px;bottom:12px;max-width:min(560px,60%);display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px;background:rgba(11,10,19,.88);border:1px solid #302831;border-radius:6px;}
+#poker-root .cg-actions .btn-row,#poker-root .cg-actions .bet-row{margin:0;gap:6px;justify-content:flex-end;}
+#poker-root .cg-actions #turn-bar,#poker-root .cg-actions #call-hint{margin:0;padding:0 2px;background:none;border:0;font-size:13px;color:#c9c7b8;text-align:right;}
+#poker-root .cg-actions #turn-bar strong{font-size:1em;color:#f0cf86;}
+#poker-root .cg-actions #call-hint{color:#f0a070;}
+#poker-root .cg-hud .hint,#poker-root .cg-stage .hint{font-family:Signika,sans-serif;font-size:12px;color:#a8a294;padding:0 !important;text-align:right;}
+#poker-root .cg-stage .hint{text-align:center;}
+#poker-root .cg-actions .bet-row label{font-size:13px;color:#c9c7b8;}
+/* кнопки и поля — как в ядре Foundry */
+#poker-root .cg-hud button,#poker-root .cg-stage button{font-family:Signika,sans-serif;font-size:14px;letter-spacing:0;height:30px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;justify-content:center;border-radius:4px;border:1px solid #4b4a44;background:#302831;color:#efe6d8;box-shadow:none;animation:none;line-height:1;}
+#poker-root .cg-hud button:hover,#poker-root .cg-stage button:hover{background:#3d3540;border-color:#6b5a44;}
+#poker-root .cg-hud button.g,#poker-root .cg-stage button.g{border-color:#b8862e;}
+#poker-root .cg-hud button.r,#poker-root .cg-stage button.r{border-color:#7a3a30;}
+#poker-root .cg-hud button.o,#poker-root .cg-stage button.o{border-color:#9a6a28;}
+#poker-root .cg-stage button.sm,#poker-root .cg-hud button.sm{height:24px;padding:0 8px;font-size:12px;}
+#poker-root .cg-hud .cg-tool{width:34px;height:34px;padding:0;color:#c9c7b8;background:rgba(11,10,19,.86);}
+#poker-root .cg-hud .cg-tool.active{border-color:#b8862e;color:#f0cf86;}
+#poker-root .cg-hud input[type=text],#poker-root .cg-stage input[type=text]{width:90px;height:30px;padding:0 6px;font-family:Signika,sans-serif;font-size:14px;color:#efe6d8;background:#0b0a13;border:1px solid #4b4a44;border-radius:4px;box-shadow:none;}
+#poker-root .cg-stage input[type=text]{width:64px;height:24px;font-size:12px;}
+.poker-settings-app .cswatch.felt-opt{width:110px;height:70px;border-radius:6px;}

@@ -4,6 +4,7 @@
 
 import { UnoGame, unoInitialState, canPlayUno, canPlayUnoFull, UNO_RULE_IDS } from "./uno-game.mjs";
 import { PokerSettings }                        from "./poker-settings.mjs";
+import { stageHTML, hudHTML, bindHud, fitStage, feltTool, actorImg } from "./table-stage.mjs";
 
 const MODULE_ID = "poker-table-vtt";
 const COLORS    = ["red","yellow","green","blue"];
@@ -18,6 +19,7 @@ export class UnoApp extends foundry.applications.api.ApplicationV2 {
     super();
     this._S = unoInitialState();
     this._showOthersCards = true;
+    this._panel = null;
     window._unoApp = this;
   }
 
@@ -60,6 +62,7 @@ export class UnoApp extends foundry.applications.api.ApplicationV2 {
     const isGM = game.user.isGM;
 
     if (S.phase === "setup") {
+      root.classList.remove("cg-mode");
       root.innerHTML = `<div class="wait-screen">
         <div class="wt">🎴 UNO 🎴</div>
         <div class="ws">${L("UNO.WaitingGM")}</div>
@@ -85,15 +88,15 @@ export class UnoApp extends foundry.applications.api.ApplicationV2 {
 
     // Top card + color indicator
     const topCardHTML = top ? `
-      <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
         ${this._unoCard(top, false)}
         <div class="uno-color-pill uno-pill-${S.topColor}">${this._colorRu(S.topColor)}</div>
-      </div>` : `<div style="color:#4a6a4a">${L("UNO.EmptyDeck")}</div>`;
+      </div>` : `<div class="cg-center-empty">${L("UNO.EmptyDeck")}</div>`;
 
     const deckHTML = `
-      <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
-        <div class="uno-card-back" id="uno-deck-card" title="${L("UNO.DrawCard")}">🎴</div>
-        <div style="color:#a0c870;font-size:.85em">${LF("UNO.DeckLabel",{n:S.deck.length})}</div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
+        <div class="uno-card-back" id="uno-deck-card" data-tooltip="${L("UNO.DrawCard")}">UNO</div>
+        <div class="cg-center-empty">${LF("UNO.DeckLabel",{n:S.deck.length})}</div>
       </div>`;
 
     const dirArrow = S.direction === 1
@@ -101,15 +104,15 @@ export class UnoApp extends foundry.applications.api.ApplicationV2 {
       : `<div class="uno-dir">${L("UNO.CounterCw")}</div>`;
 
     const visToggle = isGM ? `
-      <div style="margin-top:10px;padding:6px 0;border-top:1px solid #2a4020">
-        <label style="font-size:.8em;color:#7a9060;cursor:pointer;display:flex;align-items:center;gap:6px">
+      <div style="margin-top:8px;padding-top:6px;border-top:1px solid #302831">
+        <label style="cursor:pointer;display:flex;align-items:center;gap:6px">
           <input type="checkbox" id="uno-show-others" ${this._showOthersCards ? "checked" : ""}>
           <span>${L("UNO.ShowOthers")}</span>
         </label>
       </div>` : "";
 
     // Players
-    const players = S.players.map((p, i) => {
+    const seats = S.players.map((p, i) => {
       const isMeP  = p.userId === game.user.id || i === myIdx;
       const isNPC  = !p.userId;
       let showHand;
@@ -149,13 +152,13 @@ export class UnoApp extends foundry.applications.api.ApplicationV2 {
         if (canPlayHere) extra = playable ? " uno-playable" : " uno-unplayable";
         else if (outTurnOk) extra = " uno-playable";
         return this._unoCard(c, false, ci, i, extra);
-      }).join("");
+      });
 
       // UNO badge: when player has 1 card and said it (hidden under Silent UNO)
       const unoBadge = (p.hand.length === 1 && !R.silentUno)
         ? (p.saidUno
-            ? `<span class="npc-badge uno-said">🔊 UNO!</span>`
-            : `<span class="npc-badge uno-missed" title="${L("UNO.MissedUnoTip")}">${L("UNO.MissedUno")}</span>`)
+            ? `<span class="cg-tag good">UNO!</span>`
+            : `<span class="cg-tag warn" data-tooltip="${L("UNO.MissedUnoTip")}">${L("UNO.MissedUno")}</span>`)
         : "";
 
       // UNO! button for THIS seat: visible if player has 1-2 cards and hasn't said it.
@@ -166,7 +169,7 @@ export class UnoApp extends foundry.applications.api.ApplicationV2 {
         && S.phase !== "gameover"
         && (isMeP || (isGM && isNPC));
       const sayUnoBtn = canSayUno
-        ? `<button class="uno-say-btn o sm" data-pidx="${i}" title="${L("UNO.SayUnoTip")}">🔊 UNO!</button>`
+        ? `<button class="uno-say-btn sm o" data-pidx="${i}" data-tooltip="${L("UNO.SayUnoTip")}">UNO!</button>`
         : "";
 
       // Catch button: visible to OTHERS when this player has 1 card and didn't say UNO.
@@ -176,31 +179,27 @@ export class UnoApp extends foundry.applications.api.ApplicationV2 {
         && i !== myIdx
         && S.phase === "playing";
       const catchBtn = canCatch
-        ? `<button class="uno-catch r sm" data-target="${i}">${L("UNO.Catch")}</button>`
+        ? `<button class="uno-catch sm r" data-target="${i}">${L("UNO.Catch")}</button>`
         : "";
 
       // Voluntary quit (rule quitting): own seat, during play
       const quitBtn = (R.quitting && isMeP && (S.phase === "playing" || S.phase === "needColor") && S.players.length > 2)
-        ? `<button class="uno-quit sm" data-pidx="${i}" title="${L("UNO.QuitTip")}">🚪 ${L("UNO.Quit")}</button>`
+        ? `<button class="uno-quit sm" data-pidx="${i}" data-tooltip="${L("UNO.QuitTip")}">${L("UNO.Quit")}</button>`
         : "";
 
-      return `<div class="${cls}">
-        <div class="player-header">${av}
-          <div class="player-info">
-            <div class="player-name">${esc(p.name)}
-              ${isActive ? `<span class="npc-badge" style="background:rgba(0,150,0,.3);border-color:#009900;color:#80ff80">${L("UNO.TurnBadge")}</span>` : ""}
-              ${unoBadge}
-              ${S.phase === "gameover" && p.name === S.winner ? `<span class="gm-badge" style="background:rgba(0,200,80,.3);border-color:#30aa30;color:#80ff80">${L("UNO.WinBadge")}</span>` : ""}
-            </div>
-            ${userObj ? `<div class="player-tag">👤 ${esc(userObj.name)}</div>`
-                      : `<div class="player-tag" style="color:#ffb840">🤖 NPC</div>`}
-          </div>
-        </div>
-        <div class="player-status">${LF("UNO.CardsN",{n:p.hand.length})} ${sayUnoBtn} ${catchBtn} ${quitBtn}</div>
-        <div class="hand-cards">${handHTML}</div>
-        ${isGM && isNPC && i === S.activeIdx && S.phase === "playing" ? this._npcControls(i) : ""}
-      </div>`;
-    }).join("");
+      const tags = [
+        isActive ? `<span class="cg-tag">${L("Table.Turn")}</span>` : "",
+        unoBadge,
+        S.phase === "gameover" && p.name === S.winner ? `<span class="cg-tag good">${L("UNO.WinBadge")}</span>` : "",
+        isNPC && isGM ? `<span class="cg-tag dim">NPC</span>` : "",
+      ];
+      const btns = [sayUnoBtn, catchBtn, quitBtn, isGM && isNPC && i === S.activeIdx && S.phase === "playing" ? this._npcControls(i) : ""].join("");
+      return {
+        cls, img: actorImg(p.actorId), name: p.name + (isMeP ? ` (${L("Table.You")})` : ""),
+        gold: LF("UNO.CardsN",{n:p.hand.length}), tags, kind: "uno", hand: handHTML,
+        extra: btns ? `<div class="npc-controls">${btns}</div>` : "",
+      };
+    });
 
     // Color picker overlay (for player who just played a wild)
     const colorPicker = waitingForColorFromMe || (isGM && needColor) ? `
@@ -220,27 +219,16 @@ export class UnoApp extends foundry.applications.api.ApplicationV2 {
         <div class="uno-color-picker-grid">
           ${S.players.map((q, qi) => qi === S.swapBy ? "" :
             `<button class="uno-color-btn uno-swap-btn" data-target="${qi}" data-pidx="${S.swapBy}"
-              style="background:#1a3a5c;border-color:#4080c0">${esc(q.name)} (${q.hand.length})</button>`).join("")}
+>${esc(q.name)} (${q.hand.length})</button>`).join("")}
         </div>
       </div>` : "";
 
-    // +2/+4 stack banner
-    const stackBanner = pending > 0 && S.phase === "playing" ? `
-      <div style="text-align:center;margin-top:8px">
-        <span style="background:rgba(200,40,40,.25);border:1px solid #c04040;border-radius:8px;
-          padding:4px 14px;color:#ff9090;font-size:1.05em">
-          ${LF("UNO.StackBanner",{n:pending,name:esc(S.players[S.activeIdx]?.name ?? "")})}
-        </span>
-      </div>` : "";
-
-    const banner = S.phase === "gameover"
-      ? `<div id="result-banner" style="display:block">${LF("UNO.WinnerBanner",{name:esc(S.winner)})}</div>` : "";
-
-    root.innerHTML = `
-      <div id="poker-title">🎴 UNO 🎴${isGM ? '<span class="gm-badge">GM</span>' : ""}</div>
-      <div id="poker-body">
-        <div id="combo-guide" style="width:170px">
-          <h3>${L("BJ.Rules")}</h3>
+    const stackNote = pending > 0 && S.phase === "playing"
+      ? LF("UNO.StackBanner",{n:pending,name:esc(S.players[S.activeIdx]?.name ?? "")}) : "";
+    const viewer = myIdx >= 0 ? myIdx : 0;
+    const center = `<div class="uno-table">${deckHTML}${topCardHTML}</div>${colorPicker}${swapPicker}`;
+    const stage = stageHTML({ seats, viewer, center, maxHand: 5 });
+    const rules = `<div id="combo-guide">
           <div class="combo-item"><div class="combo-rank">▶</div><div><div class="combo-name">${L("UNO.PhasePlay")}</div><div class="combo-desc">${L("UNO.RulePlay")}</div></div></div>
           <div class="combo-item"><div class="combo-rank">⏭</div><div><div class="combo-name">Skip</div><div class="combo-desc">${L("UNO.RuleSkip")}</div></div></div>
           <div class="combo-item"><div class="combo-rank">🔄</div><div><div class="combo-name">Reverse</div><div class="combo-desc">${L("UNO.RuleReverse")}</div></div></div>
@@ -250,25 +238,22 @@ export class UnoApp extends foundry.applications.api.ApplicationV2 {
           <div class="combo-item"><div class="combo-rank">🔊</div><div><div class="combo-name">UNO!</div><div class="combo-desc">${L("UNO.RuleUno")}</div></div></div>
           ${this._activeRulesHTML(R)}
           ${visToggle}
-        </div>
-        <div id="poker-main">
-          ${banner}
-          <div id="table-area" style="min-height:200px;margin-bottom:10px">
-            <div id="table-label">${L("DK.TableLabel")} ${dirArrow}</div>
-            <div class="uno-table">
-              ${deckHTML}
-              ${topCardHTML}
-            </div>
-            ${stackBanner}
-            ${colorPicker}
-            ${swapPicker}
-          </div>
-          <div id="players-area">${players}</div>
-        </div>
-      </div>
-      <div id="controls">${this._controls(S, myIdx, isMyTurn, isGM)}</div>
-      <div id="log-area">${S.log.slice(0,25).map(l=>`<div>${esc(l)}</div>`).join("")}</div>
-    `;
+        </div>`;
+    const hud = hudHTML({
+      last: stackNote || esc(S.log?.[0] ?? ""),
+      title: "UNO", info: S.direction === 1 ? L("UNO.Clockwise") : L("UNO.CounterCw"),
+      banner: S.phase === "gameover" ? LF("UNO.WinnerBanner",{name:esc(S.winner)}) : "",
+      panels: {
+        log:   { icon:"fa-solid fa-scroll", title:L("Table.Log"), html:S.log.slice(0,40).map(l=>`<div>${esc(l)}</div>`).join("") },
+        rules: { icon:"fa-solid fa-book",   title:L("BJ.Rules"),  html:rules },
+      },
+      open: this._panel, tools: feltTool(),
+      actions: this._controls(S, myIdx, isMyTurn, isGM),
+    });
+    root.classList.add("cg-mode");
+    root.innerHTML = stage + hud;
+    fitStage(root);
+    bindHud(root, this._panel, (k)=>{ this._panel = k; this._draw(); });
     this._bind(root, S, myIdx, isMyTurn, isGM);
   }
 
@@ -303,15 +288,15 @@ export class UnoApp extends foundry.applications.api.ApplicationV2 {
   _activeRulesHTML(R) {
     const on = UNO_RULE_IDS.filter(id => R[id]);
     if (!on.length) return "";
-    return `<div style="margin-top:10px;padding:6px 0;border-top:1px solid #2a4020">
-      <div style="font-size:.8em;color:#f0c040;margin-bottom:4px">🏠 ${L("UNO.HomeRulesHeader")}</div>
-      ${on.map(id => `<div style="font-size:.75em;color:#a0c870;line-height:1.5" title="${L(`UnoRuleDesc.${id}`)}">• ${L(`UnoRule.${id}`)}</div>`).join("")}
+    return `<div style="margin-top:8px;padding-top:6px;border-top:1px solid #302831">
+      <div style="color:#f0cf86;margin-bottom:4px">${L("UNO.HomeRulesHeader")}</div>
+      ${on.map(id => `<div data-tooltip="${L(`UnoRuleDesc.${id}`)}">• ${L(`UnoRule.${id}`)}</div>`).join("")}
     </div>`;
   }
 
   _npcControls(playerIdx) {
     return `<div class="npc-controls">
-      <button class="npc-act b sm" data-act="draw" data-idx="${playerIdx}">${L("UNO.NpcDraw")}</button>
+      <button class="npc-act sm" data-act="draw" data-idx="${playerIdx}">${L("UNO.NpcDraw")}</button>
     </div>`;
   }
 
@@ -319,7 +304,7 @@ export class UnoApp extends foundry.applications.api.ApplicationV2 {
     if (S.phase === "gameover") {
       if (!isGM) return `<div class="hint" style="padding:8px">${L("UNO.GameOver")}</div>`;
       return `<div class="btn-row">
-        <button id="unobtn-rematch" class="g" style="font-size:1.05em;padding:10px 24px">${L("UNO.RematchBtn")}</button>
+        <button id="unobtn-rematch" class="g">${L("UNO.RematchBtn")}</button>
         <button id="unobtn-newgame" class="b">${L("DK.NewGameBtn")}</button>
         <button id="unobtn-lobby">${L("DK.ChangeGameBtn")}</button>
       </div>`;
