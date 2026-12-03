@@ -115,7 +115,7 @@ export class UnoGame {
   constructor() { this.S = unoInitialState(); window._unoGame = this; }
 
   push() {
-    window._pokerEmit?.("UNO_STATE", { state: this.S });
+    window._pokerSendState?.("UNO_STATE", this.S); // каждому своя копия, см. state-view.mjs
     window._unoApp?.onStateUpdate(this.S);
   }
   log(msg) { this.S.log.unshift(msg); if (this.S.log.length > 60) this.S.log.pop(); }
@@ -591,7 +591,8 @@ export class UnoGame {
 
     this._drawCards(p, 1);
     const drawn = p.hand[p.hand.length - 1];
-    this.log(game.i18n.format("POKER.UNO.LogDraws",{name:p.name})+(drawn ? ` (${this._cardName(drawn)})` : ""));
+    // Взятую карту не называем: журнал общий, её видели бы все
+    this.log(game.i18n.format("POKER.UNO.LogDraws",{name:p.name}));
 
     // Draw 1 rule: a playable drawn card is played immediately
     if (this.S.rules.drawOne && drawn && canPlayUnoFull(drawn, this.S)) {

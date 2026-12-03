@@ -9,6 +9,7 @@ import { DurakApp }      from "./durak-app.mjs";
 import { UnoApp }        from "./uno-app.mjs";
 import { LobbyApp }      from "./lobby-app.mjs";
 import { PokerSettings } from "./poker-settings.mjs";
+import { viewFor, ownsSeat } from "./state-view.mjs";
 
 const MODULE_ID   = "poker-table-vtt";
 const SOCKET_NAME = "module.burn-gambling"; // единый канал контейнера
@@ -48,6 +49,7 @@ Hooks.once("init", () => {
 Hooks.once("ready", () => {
   window._pokerEmit = (action, data = {}) =>
     game.socket.emit(SOCKET_NAME, { action, data, senderId: game.user.id });
+  window._pokerSendState = sendState;
   game.socket.on(SOCKET_NAME, onMsg);
   registerHotkeys();
   // ── Reconnect: request state sync when joining ──────────────
@@ -67,32 +69,33 @@ function openLobby() {
 }
 window._openLobby = openLobby;
 
+// Окно игрока при открытии просит у ГМа текущее состояние: иначе из лобби
+// (состояние ушло до OPEN_*) или в новом экземпляре окна игрок видел «ждём».
+function requestSync() {
+  if (game.user.isGM) return;
+  setTimeout(() => {
+    game.socket?.emit(SOCKET_NAME, { action: "REQ_RECONNECT", data: {}, senderId: game.user.id });
+  }, 300);
+}
 function openPoker() {
   if (!window._pokerApp) window._pokerApp = new PokerApp();
   window._pokerApp.render({force:true});
+  requestSync();
 }
 function openBlackjack() {
   if (!window._bjApp) window._bjApp = new BlackjackApp();
   window._bjApp.render({force:true});
+  requestSync();
 }
 function openDurak() {
   if (!window._durakApp) window._durakApp = new DurakApp();
   window._durakApp.render({force:true});
-  // After render completes, request fresh state from GM so non-GM sees current game
-  if (!game.user.isGM) {
-    setTimeout(() => {
-      game.socket?.emit(SOCKET_NAME, { action: "REQ_RECONNECT", data: {}, senderId: game.user.id });
-    }, 300);
-  }
+  requestSync();
 }
 function openUno() {
   if (!window._unoApp) window._unoApp = new UnoApp();
   window._unoApp.render({force:true});
-  if (!game.user.isGM) {
-    setTimeout(() => {
-      game.socket?.emit(SOCKET_NAME, { action: "REQ_RECONNECT", data: {}, senderId: game.user.id });
-    }, 300);
-  }
+  requestSync();
 }
 window._openPoker     = openPoker;
 window._openBlackjack = openBlackjack;
@@ -100,7 +103,43 @@ window._openDurak     = openDurak;
 window._openUno       = openUno;
 
 // ── Socket hub ────────────────────────────────────────────────
-function onMsg({ action, data }) {
+// ── Состояние: каждому своя копия ────────────────────────────
+// Раньше ГМ рассылал всем полное состояние — с колодой и чужими руками,
+// и любой игрок мог прочитать их из консоли. Теперь каждый получатель
+// получает копию без того, что ему видеть не положено (state-view.mjs).
+const STATE_KIND = { POKER_STATE: "poker", BJ_STATE: "blackjack", DURAK_STATE: "durak", UNO_STATE: "uno" };
+const activePlayers = () => game.users.filter(u => !u.isGM && u.active);
+function sendState(action, S) {
+  const kind = STATE_KIND[action];
+  const players = activePlayers();
+  for (const u of game.users) {
+    if (!u.active || u.isSelf) continue;
+    game.socket.emit(SOCKET_NAME,
+      { action, data: { state: viewFor(kind, S, u, players) }, senderId: game.user.id },
+      { recipients: [u.id] });
+  }
+}
+
+// Игрок может ходить только за своё место: playerIdx из пакета сверяем
+// с местом отправителя (то же правило, что в окнах игр). ГМ ходит за всех.
+const SEAT_GAMES = { POKER_: "_pokerGame", BJ_: "_bjGame", DURAK_: "_durakGame", UNO_: "_unoGame" };
+function seatAllowed(action, data, sender) {
+  if (!sender || sender.isGM) return true;
+  const idx = data?.playerIdx ?? data?.catcherIdx; // UNO «поймать» шлёт catcherIdx
+  if (!/_REQ_/.test(action) || idx === undefined) return true;
+  const prefix = Object.keys(SEAT_GAMES).find(p => action.startsWith(p));
+  const players = prefix ? window[SEAT_GAMES[prefix]]?.S?.players : null;
+  return !!players && ownsSeat(players, idx, sender, activePlayers());
+}
+
+function onMsg({ action, data }, senderId) {
+  const sender = game.users.get(senderId);
+  // Состояние игры присылает только ГМ — подделку от игрока не принимаем
+  if (STATE_KIND[action] && !sender?.isGM) return;
+  if (game.user.isGM && !seatAllowed(action, data, sender)) {
+    console.warn(`burn-gambling | ${action}: ${sender?.name} не сидит на этом месте`);
+    return;
+  }
   switch (action) {
     // Lobby & navigation
     case "OPEN_LOBBY":          openLobby(); break;
@@ -140,18 +179,21 @@ function onMsg({ action, data }) {
     case "REQ_RECONNECT":
       // GM re-broadcasts current state to all clients
       if (game.user.isGM) {
-        if (window._pokerGame)  window._pokerEmit("POKER_STATE",    { state: window._pokerGame.S });
-        if (window._bjGame)     window._pokerEmit("BJ_STATE",       { state: window._bjGame.S });
-        if (window._durakGame)  window._pokerEmit("DURAK_STATE",    { state: window._durakGame.S });
-        if (window._unoGame)    window._pokerEmit("UNO_STATE",      { state: window._unoGame.S });
+        if (window._pokerGame)  sendState("POKER_STATE", window._pokerGame.S);
+        if (window._bjGame)     sendState("BJ_STATE",    window._bjGame.S);
+        if (window._durakGame)  sendState("DURAK_STATE", window._durakGame.S);
+        if (window._unoGame)    sendState("UNO_STATE",   window._unoGame.S);
       }
       break;
 
 
     // Settings
     case "SETTINGS_FELT_COLOR":
-      if (data?.color) game.settings.set(MODULE_ID, "feltColor", data.color)
-        .then(() => { window._pokerApp?.applyFeltColor(); window._pokerApp?.rerender(); });
+      // Настройку мира ГМ уже записал, она приходит всем сама; писать её
+      // здесь нельзя — у игрока нет прав. Даём ей дойти и перерисовываем.
+      if (data?.color) setTimeout(() => {
+        window._pokerApp?.applyFeltColor(); window._pokerApp?.rerender();
+      }, 200);
       break;
 
     // ── Poker ──────────────────────────────────────────────

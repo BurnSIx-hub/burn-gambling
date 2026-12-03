@@ -102,7 +102,7 @@ export class PokerApp extends foundry.applications.api.ApplicationV2 {
         <div id="poker-body">
           ${this._sidebar()}
           <div id="poker-main">
-            ${S.resultBanner?`<div id="result-banner" style="display:block">${S.resultBanner}</div>`:""}
+            ${S.resultBanner?`<div id="result-banner" style="display:block">${esc(S.resultBanner)}</div>`:""}
             <div id="phase-label">— ${this._pl(S.phase)} — &nbsp;
               ${S.roundNum?`<span style="font-size:.7em;color:#7a9060">${LF("P.Round",{n:S.roundNum})}</span>`:""}
             </div>
@@ -161,7 +161,7 @@ export class PokerApp extends foundry.applications.api.ApplicationV2 {
     const users=game.users.filter(u=>!u.isGM&&u.active);
     const aopts=actors.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join("");
     const uopts=`<option value="">${L("Lobby.NpcManaged")}</option>`+
-      users.map(u=>`<option value="${u.id}">${u.name}</option>`).join("");
+      users.map(u=>`<option value="${u.id}">${esc(u.name)}</option>`).join("");
     let slots="";
     for(let i=0;i<MAX_PLAYERS;i++){
       slots+=`<div class="setup-player">
@@ -248,7 +248,7 @@ export class PokerApp extends foundry.applications.api.ApplicationV2 {
   }
 
   _card(card,hidden,skin="classic"){
-    if(hidden)return`<div class="poker-card back skin-${skin}"></div>`;
+    if(hidden||!card||card.hidden)return`<div class="poker-card back skin-${skin}"></div>`;
     const red=card.suit==="♥"||card.suit==="♦";
     return`<div class="poker-card ${red?"red":"black"}">
       <div class="p-rank">${card.rank}</div>

@@ -180,6 +180,7 @@
   "POKER.BJ.LoseN": "Loss ({pt} vs {dt})",
   "POKER.BJ.DealerWord": "Dealer",
   "POKER.BJ.BankEmpty": "💸 Dealer bank is empty! Game over.",
+  "POKER.BJ.CantDouble": "{name} has no money left to double.",
   "POKER.BJ.PlaceBetBtn": "✔ Place bet",
   "POKER.BJ.NpcHit": "+Card",
   "POKER.BJ.NpcStand": "Stand",

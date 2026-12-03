@@ -7,9 +7,9 @@
     {{!-- ВАЖНО: id кнопок уникальны на весь шаблон — jQuery вешает
          обработчик только на ПЕРВЫЙ дубликат id, остальные мёртвые --}}
     <div class="gm-bar">
-      <button id="btn-open-bets"  class="btn btn-gold"><i class="fas fa-coins"></i> Открыть ставки</button>
-      <button id="btn-give-coins" class="btn btn-teal"><i class="fas fa-hand-holding-usd"></i> Выдать монеты</button>
-      <button id="btn-open-all"   class="btn btn-gray"><i class="fas fa-users"></i> Открыть всем</button>
+      <button id="btn-open-bets"  class="btn btn-gold"><i class="fas fa-coins"></i> {{localize "HORSERACING.Btn.OpenBets"}}</button>
+      <button id="btn-give-coins" class="btn btn-teal"><i class="fas fa-hand-holding-usd"></i> {{localize "HORSERACING.Btn.GiveCoins"}}</button>
+      <button id="btn-open-all"   class="btn btn-gray"><i class="fas fa-users"></i> {{localize "HORSERACING.Btn.OpenAll"}}</button>
     </div>
     <div class="gm-names">
       {{#each horses}}
@@ -20,7 +20,7 @@
       {{/each}}
     </div>
     <div class="gm-players">
-      <div class="section-title">Балансы игроков</div>
+      <div class="section-title">{{localize "HORSERACING.Setup.PlayerBalances"}}</div>
       {{#each players}}
       <div class="player-row">
         <span>{{name}}</span>
@@ -31,8 +31,8 @@
     {{else}}
     <div class="waiting-msg">
       <i class="fas fa-horse-head"></i>
-      <p>Ожидайте начала гонки...</p>
-      <p class="balance-line">Баланс: <b class="my-balance">{{myBal}} {{currency}}</b></p>
+      <p>{{localize "HORSERACING.Setup.Waiting"}}</p>
+      <p class="balance-line">{{localize "HORSERACING.Balance"}} <b class="my-balance">{{myBal}} {{currency}}</b></p>
     </div>
     {{/if}}
   </div>
@@ -43,11 +43,11 @@
     {{!-- TOP BAR --}}
     <div class="bet-topbar">
       <div class="bet-topbar-left">
-        <span class="race-title">СКАЧКИ</span>
-        <span class="bets-open-dot">● ПРИЁМ СТАВОК</span>
+        <span class="race-title">{{localize "HORSERACING.Bet.RaceTitle"}}</span>
+        <span class="bets-open-dot">{{localize "HORSERACING.Bet.Open"}}</span>
       </div>
       <div class="bet-topbar-right">
-        Баланс: <b class="my-balance">{{myBal}} {{currency}}</b>
+        {{localize "HORSERACING.Balance"}} <b class="my-balance">{{myBal}} {{currency}}</b>
       </div>
     </div>
 
@@ -56,7 +56,7 @@
       {{!-- HORSES TABLE --}}
       <div class="horses-panel">
         <div class="horses-header">
-          <span>№</span><span>ЛОШАДЬ</span><span>ШАНС</span><span>КОЭФ.</span><span>В ПУЛЕ</span>
+          <span>{{localize "HORSERACING.Table.Num"}}</span><span>{{localize "HORSERACING.Table.Horse"}}</span><span>{{localize "HORSERACING.Table.Chance"}}</span><span>{{localize "HORSERACING.Table.Odds"}}</span><span>{{localize "HORSERACING.Table.Pool"}}</span>
         </div>
         {{#each horses}}
         <div class="horse-row {{#if myBet}}has-bet{{/if}}" data-horse="{{id}}">
@@ -74,7 +74,7 @@
         </div>
         {{/each}}
         <div class="pool-total-row">
-          Общий пул: <b id="total-pool">{{totalPool}}</b> {{currency}}
+          {{localize "HORSERACING.Bet.TotalPool"}} <b id="total-pool">{{totalPool}}</b> {{currency}}
         </div>
       </div>
 
@@ -83,36 +83,36 @@
 
         {{!-- Selected horse display --}}
         <div class="selected-box">
-          <div class="selected-label">ВЫБРАНО</div>
-          <div id="sel-name" class="sel-horse-name">— выберите —</div>
+          <div class="selected-label">{{localize "HORSERACING.Bet.Selected"}}</div>
+          <div id="sel-name" class="sel-horse-name">{{localize "HORSERACING.Bet.PickHorse"}}</div>
           <div id="sel-odds" class="sel-odds">—</div>
         </div>
 
         {{!-- Quick bets --}}
-        <div class="quick-bets-label">БЫСТРАЯ СТАВКА</div>
+        <div class="quick-bets-label">{{localize "HORSERACING.Bet.QuickBet"}}</div>
         <div class="quick-bets">
           <button class="quick-bet" data-v="10">10</button>
           <button class="quick-bet" data-v="50">50</button>
           <button class="quick-bet" data-v="100">100</button>
           <button class="quick-bet" data-v="500">500</button>
         </div>
-        <input id="bet-amount" class="bet-input" type="number" min="1" placeholder="Своя сумма...">
-        <button id="btn-bet" class="btn-place" disabled>ПОСТАВИТЬ</button>
+        <input id="bet-amount" class="bet-input" type="number" min="1" placeholder="{{localize "HORSERACING.Bet.CustomAmount"}}">
+        <button id="btn-bet" class="btn-place" disabled>{{localize "HORSERACING.Bet.Place"}}</button>
 
         {{#if isGM}}
         <div class="gm-divider"></div>
         <div class="gm-race-ctrl">
-          <div class="selected-label">GM: ПОБЕДИТЕЛЬ</div>
+          <div class="selected-label">{{localize "HORSERACING.GM.WinnerLabel"}}</div>
           <select id="force-winner" class="force-select">
-            <option value="random">Случайный</option>
+            <option value="random">{{localize "HORSERACING.GM.Random"}}</option>
             {{#each horses}}<option value="{{id}}">{{name}}</option>{{/each}}
           </select>
-          <button id="btn-start-race" class="btn-start"><i class="fas fa-flag-checkered"></i> СТАРТ!</button>
+          <button id="btn-start-race" class="btn-start"><i class="fas fa-flag-checkered"></i> {{localize "HORSERACING.GM.Start"}}</button>
           <button id="btn-give-coins-b" class="btn btn-teal" style="width:100%;margin-top:6px">
-            <i class="fas fa-hand-holding-usd"></i> Выдать монеты
+            <i class="fas fa-hand-holding-usd"></i> {{localize "HORSERACING.Btn.GiveCoins"}}
           </button>
           <button id="btn-back-setup" class="btn btn-gray" style="width:100%;margin-top:6px">
-            <i class="fas fa-arrow-left"></i> Назад (вернуть ставки)
+            <i class="fas fa-arrow-left"></i> {{localize "HORSERACING.Btn.BackRefund"}}
           </button>
         </div>
         {{/if}}
@@ -123,7 +123,7 @@
   {{!-- ══ RACE ══ --}}
   <div class="screen screen-race {{#unless (eq phase 'racing')}}hidden{{/unless}}">
     <div class="race-header-bar">
-      <span class="race-title-bar">🏁 ГОНКА НАЧАЛАСЬ</span>
+      <span class="race-title-bar">{{localize "HORSERACING.Race.Started"}}</span>
       <span class="racing-pulse">LIVE</span>
     </div>
 
@@ -136,7 +136,7 @@
     </div>
 
     <div id="winner-bar" class="winner-bar" style="display:none">
-      🏆 ПОБЕДИТЕЛЬ: <span id="winner-name"></span>
+      {{localize "HORSERACING.Race.WinnerBanner"}} <span id="winner-name"></span>
     </div>
   </div>
 
@@ -147,19 +147,19 @@
       <div class="results-winner">
         <img src="{{modulePath}}/assets/horses/horse_{{winnerHorse.id}}_frame2.png" height="110">
         <div class="results-name" style="color:{{winnerHorse.color}}">🏆 {{winnerHorse.name}}</div>
-        <div class="results-odds">Коэффициент ×{{winnerHorse.odds}}</div>
+        <div class="results-odds">{{localize "HORSERACING.Results.OddsLabel"}} ×{{winnerHorse.odds}}</div>
       </div>
       {{/if}}
       <div class="results-balance">
-        Баланс: <b class="my-balance">{{myBal}} {{currency}}</b>
+        {{localize "HORSERACING.Balance"}} <b class="my-balance">{{myBal}} {{currency}}</b>
       </div>
       {{#if isGM}}
       <div class="gm-bar" style="justify-content:center;margin-top:14px">
-        <button id="btn-open-bets-r"  class="btn btn-gold"><i class="fas fa-coins"></i> Открыть ставки</button>
-        <button id="btn-back-results" class="btn btn-gray"><i class="fas fa-arrow-left"></i> Назад</button>
+        <button id="btn-open-bets-r"  class="btn btn-gold"><i class="fas fa-coins"></i> {{localize "HORSERACING.Btn.OpenBets"}}</button>
+        <button id="btn-back-results" class="btn btn-gray"><i class="fas fa-arrow-left"></i> {{localize "HORSERACING.Btn.Back"}}</button>
       </div>
       <div class="gm-players" style="margin-top:12px">
-        <div class="section-title">Итоговые балансы</div>
+        <div class="section-title">{{localize "HORSERACING.Results.FinalBalances"}}</div>
         {{#each players}}
         <div class="player-row">
           <span>{{name}}</span>

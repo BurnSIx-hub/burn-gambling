@@ -79,7 +79,7 @@ export class PokerGame {
   constructor(){this.S=initialState();window._pokerGame=this;}
 
   push(){
-    window._pokerEmit?.("POKER_STATE",{state:this.S});
+    window._pokerSendState?.("POKER_STATE", this.S); // каждому своя копия, см. state-view.mjs
     window._pokerApp?.onStateUpdate(this.S);
   }
   addLog(msg){this.S.log.unshift(msg);if(this.S.log.length>80)this.S.log.pop();}
@@ -166,16 +166,10 @@ export class PokerGame {
     this.S.bettingFor="preflop";
     this.S.phase="betting";
     this.S.currentBetLevel=this.S.bigBlindAmt;
-    const firstAct=(bbIdx+1)%n;
-    this.S.bettingOrder=[];
-    for(let i=0;i<n;i++){
-      const idx=(firstAct+i)%n;
-      if(!this.S.players[idx].folded&&!this.S.players[idx].allIn)
-        this.S.bettingOrder.push(idx);
-    }
-    this.S.bettingIdx=0;
     this.addLog(game.i18n.format("POKER.P.LogPreFlop",{sb:fmt(this.S.smallBlindAmt),bb:fmt(this.S.bigBlindAmt)}));
-    this.push();
+    // Первым ходит следующий за большим блайндом; блайнды не считаются ходом,
+    // поэтому большой блайнд получает слово, даже если все только уравняли.
+    this._advanceFrom(bbIdx);
   }
 
   async _postBlind(idx,amount,label){
@@ -197,29 +191,49 @@ export class PokerGame {
     this.S.phase="betting";this.S.bettingFor=forPhase;
     this.S.currentBetLevel=0;
     this.S.players.forEach(p=>{p.roundBet=0;p.checkedThisRound=false;});
-    this.S.bettingOrder=this.S.players.map((_,i)=>i)
-      .filter(i=>!this.S.players[i].folded&&!this.S.players[i].allIn);
-    this.S.bettingIdx=0;
     this.addLog(game.i18n.localize("POKER.P.LogBetting")+this._pl(forPhase)+" ──");
+    // После префлопа торговля начинается слева от дилера, а не с места 0
+    this._advanceFrom(this.S.dealerIdx);
+  }
+
+  // checkedThisRound — «уже сказал слово в этом круге» (чек, колл, рейз)
+  _needsToAct(i){
+    const p=this.S.players[i];
+    if(!p||p.folded||p.allIn)return false;
+    return !p.checkedThisRound||(p.roundBet||0)<this.S.currentBetLevel;
+  }
+
+  /** Очередь — все, кому ещё нужно ходить, по часовой стрелке после fromIdx.
+   *  Пустая очередь или один несравнявшийся против олл-инов — круг закрыт. */
+  _advanceFrom(fromIdx){
+    const n=this.S.players.length;
+    const order=[];
+    for(let k=1;k<=n;k++){const j=(fromIdx+k)%n;if(this._needsToAct(j))order.push(j);}
+    const canBet=this.S.players.filter(p=>!p.folded&&!p.allIn);
+    const lone=canBet.length===1&&(canBet[0].roundBet||0)>=this.S.currentBetLevel;
+    if(!order.length||(lone&&this.S.players.filter(p=>!p.folded).length>1)){
+      this.S.bettingOrder=[];this.S.bettingIdx=0;
+      this.finishBettingRound();return;
+    }
+    this.S.bettingOrder=order;this.S.bettingIdx=0;
     this.push();
   }
 
-  _done(){
-    const a=this.S.players.filter(p=>!p.folded&&!p.allIn);
-    if(!a.length)return true;
-    if(this.S.currentBetLevel===0)return a.every(p=>p.checkedThisRound);
-    return a.every(p=>p.roundBet===this.S.currentBetLevel);
+  _isTurnOf(playerIdx){
+    return this.S.phase==="betting"&&this.S.bettingOrder?.[this.S.bettingIdx]===playerIdx;
   }
 
   async handleBet({playerIdx,amount}){
     const p=this.S.players[playerIdx];
     if(!p||p.folded||p.allIn)return;
+    if(!this._isTurnOf(playerIdx))return; // не его очередь — пакет устарел или подделан
+    amount=Number(amount);
+    if(!Number.isFinite(amount)||amount<0)return;
     const actor=p.actorId?game.actors.get(p.actorId):null;
     if(actor&&isCurrencyMode(this.S.stakes))p.platinum=getActorFunds(actor,this.S.stakes);
     const toCall=Math.round((this.S.currentBetLevel-(p.roundBet||0))*100)/100;
     if(amount===0){
       if(toCall>0)return;
-      p.checkedThisRound=true;
       this.addLog(game.i18n.format("POKER.P.LogCheck",{name:p.name}));
     } else {
       if(amount<toCall&&amount<p.platinum)return;
@@ -232,36 +246,24 @@ export class PokerGame {
       if(p.platinum<=0)p.allIn=true;
       const isRaise=p.roundBet>this.S.currentBetLevel;
       this.addLog(game.i18n.format("POKER.P.LogCallRaise",{name:p.name,action:game.i18n.localize(isRaise?"POKER.P.Raise":"POKER.P.CallWord"),amount:fmt(actual),pot:fmt(this.S.pot)}));
-      if(isRaise){
-        this.S.currentBetLevel=p.roundBet;
-        this.S.bettingOrder=this.S.players.map((_,i)=>i)
-          .filter(i=>!this.S.players[i].folded&&!this.S.players[i].allIn&&i!==playerIdx);
-        this.S.bettingOrder.push(playerIdx);
-        this.S.bettingIdx=0;
-        this.push();return;
-      }
+      if(isRaise)this.S.currentBetLevel=p.roundBet;
     }
-    this._next();
+    p.checkedThisRound=true;
+    // После рейза очередь заново строится от рейзера: все остальные снова
+    // должны ответить, начиная со следующего по кругу.
+    this._advanceFrom(playerIdx);
   }
 
   async handleFold({playerIdx}){
     const p=this.S.players[playerIdx];
     if(!p||p.folded)return;
+    if(!this._isTurnOf(playerIdx))return;
     p.folded=true;
     this.addLog(game.i18n.format("POKER.P.LogFold",{name:p.name}));
     const active=this.S.players.filter(x=>!x.folded);
     if(active.length===1){await this._award([active[0]]);return;}
-    this.S.bettingOrder=this.S.bettingOrder.filter(i=>i!==playerIdx);
-    if(this.S.bettingIdx>=this.S.bettingOrder.length)this.S.bettingIdx=0;
-    this._next();
-  }
-
-  _next(){
-    this.S.bettingIdx++;
-    const rem=this.S.bettingOrder.slice(this.S.bettingIdx)
-      .filter(i=>!this.S.players[i].folded&&!this.S.players[i].allIn);
-    if(this._done()||rem.length===0)this.finishBettingRound();
-    else this.push();
+    // Раньше пас сдвигал индекс дважды и пропускал следующего игрока
+    this._advanceFrom(playerIdx);
   }
 
   finishBettingRound(){
@@ -291,45 +293,77 @@ export class PokerGame {
   doShowdown(){
     this.S.phase="showdown";
     const active=this.S.players.filter(p=>!p.folded);
-    let bestResult=null,winners=[];
     active.forEach(p=>{
       const h=bestHand([...p.hand,...this.S.community]);
       p.handScore=h.score;p.handRank=h.name;p._tiebreak=h.tiebreak;
-      if(!bestResult){bestResult=h;winners=[p];}
-      else if(h.score>bestResult.score){bestResult=h;winners=[p];}
-      else if(h.score===bestResult.score){
-        const cmp=compareTiebreak(h.tiebreak,bestResult.tiebreak);
-        if(cmp>0){bestResult=h;winners=[p];}
-        else if(cmp===0)winners.push(p);
-      }
     });
-    this._award(winners);
+    const best=list=>{
+      let top=null,ws=[];
+      for(const p of list){
+        const h={score:p.handScore,tiebreak:p._tiebreak};
+        if(!top||h.score>top.score){top=h;ws=[p];}
+        else if(h.score===top.score){
+          const cmp=compareTiebreak(h.tiebreak,top.tiebreak);
+          if(cmp>0){top=h;ws=[p];}
+          else if(cmp===0)ws.push(p);
+        }
+      }
+      return ws;
+    };
+    // Побочные банки: каждый уровень вклада олл-ина — отдельный банк,
+    // за который борются только те, кто внёс не меньше этого уровня.
+    const levels=[...new Set(active.map(p=>p.currentBet||0))].sort((x,y)=>x-y);
+    const pots=[];let prev=0;
+    for(const lvl of levels){
+      let amount=0;
+      for(const p of this.S.players)amount+=Math.max(0,Math.min(p.currentBet||0,lvl)-prev);
+      amount=Math.round(amount*100)/100;
+      const eligible=active.filter(p=>(p.currentBet||0)>=lvl);
+      if(amount>0&&eligible.length)pots.push({ws:best(eligible),amount});
+      prev=lvl;
+    }
+    // Остаток (округление, вклады сверх уровней) — в последний банк
+    const shared=pots.reduce((t,x)=>t+x.amount,0);
+    const rest=Math.round((this.S.pot-shared)*100)/100;
+    if(pots.length&&rest>0)pots[pots.length-1].amount=Math.round((pots[pots.length-1].amount+rest)*100)/100;
+    if(!pots.length)pots.push({ws:best(active),amount:this.S.pot});
+    this._awardPots(pots);
   }
 
-  async _award(ws){
-    const share=Math.round((this.S.pot/ws.length)*100)/100;
-    for(const w of ws){
+  async _award(ws){return this._awardPots([{ws,amount:this.S.pot}]);}
+
+  async _awardPots(pots){
+    const won=new Map(); // игрок → сколько получил
+    for(const {ws,amount} of pots){
+      const share=Math.round((amount/ws.length)*100)/100;
+      for(const w of ws)won.set(w,Math.round(((won.get(w)||0)+share)*100)/100);
+    }
+    for(const [w,sum] of won){
       w.isWinner=true;
-      w.platinum=Math.round(((w.platinum||0)+share)*100)/100;
-      w.sessionWon=(w.sessionWon||0)+share;
+      w.platinum=Math.round(((w.platinum||0)+sum)*100)/100;
+      w.sessionWon=(w.sessionWon||0)+sum;
       const actor=w.actorId?game.actors.get(w.actorId):null;
-      if(actor)await addFunds(actor,share,this.S.stakes);
+      if(actor)await addFunds(actor,sum,this.S.stakes);
     }
     // Track losers session stats
     this.S.players.filter(p=>!p.isWinner).forEach(p=>{
       p.sessionLost=(p.sessionLost||0)+(p.currentBet||0);
     });
-    const names=ws.map(w=>w.name).join(" & ");
-    const combo=ws[0].handRank?` · ${ws[0].handRank}`:"";
+    // В баннере и истории — победители главного банка (первого)
+    const main=pots[0].ws;
+    const names=main.map(w=>w.name).join(" & ");
+    const share=won.get(main[0])||0;
+    const combo=main[0].handRank?` · ${main[0].handRank}`:"";
     this.S.resultBanner=game.i18n.format("POKER.P.LogWinSplit",{names,share:fmt(share),combo});
     this.S.pot=0;this.S.phase="showdown";
-    this.addLog(game.i18n.format("POKER.P.LogWinTake",{names,share:fmt(share),combo}));
+    for(const [w,sum] of won)
+      this.addLog(game.i18n.format("POKER.P.LogWinTake",{names:w.name,share:fmt(sum),combo:w.handRank?` · ${w.handRank}`:""}));
     // Add to round history
     this.S.roundHistory.unshift({
       round:this.S.roundNum,
       winner:names,
       amount:share,
-      combo:ws[0].handRank||"",
+      combo:main[0].handRank||"",
     });
     if(this.S.roundHistory.length>20)this.S.roundHistory.pop();
     this.push();

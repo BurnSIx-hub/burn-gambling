@@ -6,15 +6,37 @@
 const MODULE_ID    = 'horse-racing';
 const SOCKET_EVENT = 'module.burn-gambling'; // единый канал контейнера
 
+// Имени здесь нет намеренно: пока ГМ не переименовал лошадь, подпись берётся
+// из локализации, иначе смена языка мира её бы не подхватила.
 const HORSES = [
-  { id: 'white',  name: 'Лошадь 1', color: '#dddddd', dark: '#888' },
-  { id: 'yellow', name: 'Лошадь 2', color: '#f5c518', dark: '#a07800' },
-  { id: 'blue',   name: 'Лошадь 3', color: '#3a9eff', dark: '#1a5fa8' },
-  { id: 'green',  name: 'Лошадь 4', color: '#3ddd3d', dark: '#1a7a1a' },
-  { id: 'red',    name: 'Лошадь 5', color: '#ff4444', dark: '#a01a1a' },
+  { id: 'white',  color: '#dddddd', dark: '#888'     },
+  { id: 'yellow', color: '#f5c518', dark: '#a07800'  },
+  { id: 'blue',   color: '#3a9eff', dark: '#1a5fa8'  },
+  { id: 'green',  color: '#3ddd3d', dark: '#1a7a1a'  },
+  { id: 'red',    color: '#ff4444', dark: '#a01a1a'  },
 ];
 
 const ODDS_POOL = [1.5, 2, 2.5, 3, 4, 5, 6, 8];
+
+const T = (key, data) => data
+  ? game.i18n.format(`HORSERACING.${key}`, data)
+  : game.i18n.localize(`HORSERACING.${key}`);
+
+/** Подпись лошади: своё имя от ГМа, иначе локализованное «Лошадь N». */
+function horseName(horse, index) {
+  return horse?.name?.trim() || T('HorseN', { n: index + 1 });
+}
+
+/** Название валюты: настройка мира, иначе значение по умолчанию для языка. */
+function currencyName() {
+  return game.settings.get(MODULE_ID, 'currencyName')?.trim() || T('CurrencyDefault');
+}
+
+/** Миры до 1.0.8 хранили русские имена по умолчанию — они не являются
+ *  пользовательскими, поэтому сбрасываем их обратно на локализуемые. */
+function stripLegacyNames(horses) {
+  return (horses || []).map(h => (/^Лошадь \d+$/.test(h.name || '') ? { ...h, name: '' } : h));
+}
 
 // ─────────────────────────────────────────────
 Hooks.once('init', () => {
@@ -25,7 +47,8 @@ Hooks.once('init', () => {
     scope: 'world', config: false, type: Object, default: {}
   });
   game.settings.register(MODULE_ID, 'currencyName', {
-    name: 'Название валюты', scope: 'world', config: true, type: String, default: 'монет'
+    name: 'HORSERACING.Settings.Currency', hint: 'HORSERACING.Settings.CurrencyHint',
+    scope: 'world', config: true, type: String, default: ''
   });
 });
 
@@ -67,9 +90,10 @@ function _doInject() {
   const btn = document.createElement('button');
   btn.type      = 'button';
   btn.className = 'control ui-control layer icon fa-solid fa-horse-head';
-  btn.title     = 'Тотализатор';
-  btn.setAttribute('aria-label', 'Тотализатор');
-  btn.setAttribute('data-tooltip', 'Тотализатор');
+  const label   = T('ToolbarButton');
+  btn.title     = label;
+  btn.setAttribute('aria-label', label);
+  btn.setAttribute('data-tooltip', label);
   btn.addEventListener('click', openApp);
 
   li.appendChild(btn);
@@ -93,12 +117,21 @@ function openApp() {
 // ─────────────────────────────────────────────
 // SOCKET
 // ─────────────────────────────────────────────
-function handleSocket(data) {
+/** Ставки и выплаты ведёт один ГМ — активный; иначе при двух ГМах
+ *  ставка списывалась и выплачивалась дважды. */
+function isActiveGM() {
+  return game.user.isGM && (game.users.activeGM?.isSelf ?? true);
+}
+
+function handleSocket(data, senderId) {
+  const sender = game.users.get(senderId);
   switch (data.type) {
-    case 'openApp':   openApp(); break;
-    case 'syncState': HorseRacingApp.instance?.onSync(data.state, data.balances); break;
-    case 'placeBet':  if (game.user.isGM) gmHandleBet(data.userId, data.horseId, data.amount); break;
-    case 'startRace': HorseRacingApp.instance?.beginRace(data.winner, data.speeds); break;
+    // Команды, которые может слать только ГМ, от игрока не принимаем
+    case 'openApp':   if (sender?.isGM) openApp(); break;
+    case 'syncState': if (sender?.isGM) HorseRacingApp.instance?.onSync(data.state, data.balances); break;
+    case 'startRace': if (sender?.isGM) HorseRacingApp.instance?.beginRace(data.winner, data.speeds); break;
+    // Ставка — от имени отправителя, а не от userId из пакета
+    case 'placeBet':  if (isActiveGM() && sender) gmHandleBet(sender.id, data.horseId, data.amount); break;
   }
 }
 function emit(data) { game.socket.emit(SOCKET_EVENT, data); }
@@ -126,6 +159,10 @@ function broadcastSync(state, balances) {
 async function gmHandleBet(userId, horseId, amount) {
   const state = getState();
   if (state.phase !== 'betting') return;
+  // Сумма — целое положительное число, лошадь — из текущего забега
+  amount = Number(amount);
+  if (!Number.isSafeInteger(amount) || amount < 1) return;
+  if (!(state.horses || []).some(h => h.id === horseId)) return;
   const bal = getBalances();
   const isGmUser = game.users.get(userId)?.isGM;
   if (!isGmUser) { // ГМ ставит из бесконечного кошелька, баланс не трогаем
@@ -157,7 +194,7 @@ class HorseRacingApp extends Application {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
       id: 'horse-racing-app',
-      title: '🏇 Тотализатор',
+      title: 'HORSERACING.WindowTitle', // Application локализует options.title сам
       width: 900, height: 680,
       resizable: true,
       classes: ['horse-racing-window'],
@@ -169,11 +206,12 @@ class HorseRacingApp extends Application {
     const state    = getState();
     const balances = getBalances();
     const uid      = game.user.id;
-    const currency = game.settings.get(MODULE_ID, 'currencyName');
+    const currency = currencyName();
     const myBets   = (state.bets || {})[uid] || {};
 
-    const horses = (state.horses || HORSES.map(h => ({...h}))).map((h, i) => ({
+    const horses = stripLegacyNames(state.horses || HORSES.map(h => ({...h}))).map((h, i) => ({
       ...h,
+      name:     horseName(h, i),
       num:      i + 1, // номер в таблице ({{@index1}} не существует в Handlebars)
       myBet:    myBets[h.id] || 0,
       totalBet: this._poolFor(h.id, state.bets || {}),
@@ -232,8 +270,9 @@ class HorseRacingApp extends Application {
       // Восстановление: мир завис в фазе racing (окно закрыли во время гонки,
       // краш и т.п.) — анимации нет, значит доигрываем результат по
       // сохранённому победителю, иначе новую гонку не начать.
-      if ((getState().phase === 'racing') && !this._interval && !this._raceActive) {
+      if (isActiveGM() && (getState().phase === 'racing') && !this._interval && !this._raceActive) {
         this._resolved = false;
+        this._raceOwner = true;
         setTimeout(() => this._resolve(), 400);
       }
     }
@@ -252,9 +291,11 @@ class HorseRacingApp extends Application {
     html.find('.horse-row').removeClass('selected');
     $(e.currentTarget).addClass('selected');
     const id   = $(e.currentTarget).data('horse');
-    const h    = (getState().horses || HORSES).find(h => h.id === id);
+    const list = getState().horses || HORSES;
+    const i    = list.findIndex(h => h.id === id);
+    const h    = list[i];
     const odds = h?.odds || '—';
-    html.find('#sel-name').text(h?.name || '—').css('color', h?.color || '#aaa');
+    html.find('#sel-name').text(h ? horseName(h, i) : '—').css('color', h?.color || '#aaa');
     html.find('#sel-odds').text(`×${odds}`);
     this.updateBetBtn(html);
   }
@@ -271,7 +312,7 @@ class HorseRacingApp extends Application {
     if (!horseId || amount < 1) return;
     if (!game.user.isGM) { // у ГМа кошелёк бесконечный — без проверки
       const myBal = (getBalances())[game.user.id] || 0;
-      if (myBal < amount) { ui.notifications.warn('Недостаточно средств!'); return; }
+      if (myBal < amount) { ui.notifications.warn(T('Notif.NotEnough')); return; }
     }
     if (game.user.isGM) await gmHandleBet(game.user.id, horseId, amount);
     else emit({ type: 'placeBet', userId: game.user.id, horseId, amount });
@@ -279,7 +320,7 @@ class HorseRacingApp extends Application {
     html.find('.horse-row').removeClass('selected');
     html.find('.quick-bet').removeClass('active');
     html.find('#btn-bet').prop('disabled', true);
-    ui.notifications.info('Ставка принята!');
+    ui.notifications.info(T('Notif.BetAccepted'));
   }
 
   // ── GM ─────────────────────────────────────
@@ -288,11 +329,11 @@ class HorseRacingApp extends Application {
   async gmOpenBets() {
     const s = getState();
     s.phase  = 'betting';
-    s.horses = (s.horses || HORSES.map(h=>({...h}))).map(h => ({...h, odds: this._randOdds()}));
+    s.horses = stripLegacyNames(s.horses || HORSES.map(h=>({...h}))).map(h => ({...h, odds: this._randOdds()}));
     s.bets   = {};
     await saveState(s);
     this.render(true);
-    ChatMessage.create({ content: `🏇 <b>Ставки открыты!</b> Делайте ставки — гонка скоро начнётся.` });
+    ChatMessage.create({ content: T('Chat.BetsOpen') });
   }
 
   /** ГМ: вернуться с экрана ставок на стартовый, вернув игрокам ставки */
@@ -309,7 +350,7 @@ class HorseRacingApp extends Application {
     await game.settings.set(MODULE_ID, 'playerBalances', bal);
     await saveState(s);
     this.render(true);
-    ChatMessage.create({ content: '🏇 Приём ставок отменён, ставки возвращены.' });
+    ChatMessage.create({ content: T('Chat.BetsCancelled') });
   }
 
   /** ГМ: с экрана результатов назад на стартовый (ставки уже выплачены) */
@@ -329,6 +370,7 @@ class HorseRacingApp extends Application {
       ? forced
       : s.horses[Math.floor(Math.random() * s.horses.length)].id;
     s.winner = winner;
+    this._raceOwner = true; // выплаты делает только запустивший гонку ГМ
     const speeds = {};
     s.horses.forEach(h => {
       speeds[h.id] = h.id === winner ? 2.8 + Math.random() * 0.4 : 1.1 + Math.random() * 1.3;
@@ -340,19 +382,19 @@ class HorseRacingApp extends Application {
 
   gmGive() {
     new Dialog({
-      title: '💰 Выдать монеты',
+      title: T('Give.Title'),
       content: `<div style="padding:8px 0">
-        <p style="color:#aaa;font-size:.85em;margin-bottom:8px">Игрок:</p>
+        <p style="color:#aaa;font-size:.85em;margin-bottom:8px">${T('Give.Player')}</p>
         <select id="gc-p" style="width:100%;background:#1a1a2e;color:#eee;border:1px solid #555;border-radius:4px;padding:5px;margin-bottom:10px">
-          <option value="all">— Всем игрокам —</option>
-          ${game.users.filter(u=>!u.isGM).map(u=>`<option value="${u.id}">${u.name}</option>`).join('')}
+          <option value="all">${T('Give.AllPlayers')}</option>
+          ${game.users.filter(u=>!u.isGM).map(u=>`<option value="${u.id}">${foundry.utils.escapeHTML(u.name)}</option>`).join('')}
         </select>
-        <p style="color:#aaa;font-size:.85em;margin-bottom:8px">Сумма:</p>
+        <p style="color:#aaa;font-size:.85em;margin-bottom:8px">${T('Give.Amount')}</p>
         <input id="gc-a" type="number" min="1" value="100"
           style="width:100%;background:#1a1a2e;color:#eee;border:1px solid #555;border-radius:4px;padding:5px">
       </div>`,
       buttons: {
-        ok: { icon:'<i class="fas fa-coins"></i>', label:'Выдать', callback: async html => {
+        ok: { icon:'<i class="fas fa-coins"></i>', label:T('Give.Confirm'), callback: async html => {
           const who = html.find('#gc-p').val();
           const amt = parseInt(html.find('#gc-a').val()) || 0;
           if (amt < 1) return;
@@ -360,12 +402,13 @@ class HorseRacingApp extends Application {
           const ids = who === 'all' ? game.users.filter(u=>!u.isGM).map(u=>u.id) : [who];
           ids.forEach(id => { bal[id] = (bal[id]||0) + amt; });
           await saveBalances(bal);
-          const cur = game.settings.get(MODULE_ID, 'currencyName');
-          const name = who === 'all' ? 'всем игрокам' : game.users.get(who)?.name;
-          ChatMessage.create({ content: `💰 Выдано <b>${amt} ${cur}</b> → ${name}.` });
+          const target = who === 'all' ? T('Chat.AllPlayers') : foundry.utils.escapeHTML(game.users.get(who)?.name ?? '');
+          ChatMessage.create({
+            content: T('Chat.Given', { amount: amt, currency: currencyName(), target })
+          });
           this.render(false);
         }},
-        no: { label: 'Отмена' }
+        no: { label: T('Give.Cancel') }
       }, default: 'ok',
     }).render(true);
   }
@@ -374,18 +417,32 @@ class HorseRacingApp extends Application {
     const id = e.currentTarget.dataset.horse;
     const s  = getState();
     const h  = s.horses?.find(h => h.id === id);
-    if (h) { h.name = e.currentTarget.value.trim() || 'Лошадь'; saveState(s); }
+    // Пустое поле — не «Лошадь» строкой, а сброс на локализуемое имя по умолчанию
+    if (h) { h.name = e.currentTarget.value.trim(); saveState(s); }
   }
 
   // ── SYNC ───────────────────────────────────
   onSync(state, balances) {
+    // Фазу запоминаем всегда: если «results» пришли посреди анимации,
+    // рендер сейчас запрещён, и без этого игрок оставался на экране гонки.
+    this._lastSyncPhase = state?.phase;
     if (!this.rendered) return;
-    const cur  = game.settings.get(MODULE_ID, 'currencyName');
+    const cur  = currencyName();
     const myBal = game.user.isGM ? '∞' : ((balances||{})[game.user.id] || 0);
     this.element.find('.my-balance').text(`${myBal} ${cur}`);
     (state.horses||[]).forEach(h => {
       this.element.find(`.odds-chip[data-horse="${h.id}"]`).text(`×${h.odds}`);
-      this.element.find(`.pool-num[data-horse="${h.id}"]`).text(this._poolFor(h.id, state.bets||{}));
+      const poolEl = this.element.find(`.pool-num[data-horse="${h.id}"]`);
+      poolEl.text(this._poolFor(h.id, state.bets||{}));
+      // Своя ставка: значок и подсветка строки, без полного рендера
+      const mine = ((state.bets||{})[game.user.id] || {})[h.id] || 0;
+      const row  = this.element.find(`.horse-row[data-horse="${h.id}"]`);
+      row.toggleClass('has-bet', mine > 0);
+      let badge = row.find('.my-bet-badge');
+      if (mine > 0) {
+        if (!badge.length) badge = $('<span class="my-bet-badge"></span>').insertAfter(poolEl);
+        badge.text(`✓ ${mine}`);
+      } else badge.remove();
     });
     this.element.find('#total-pool').text(this._totalPool(state.bets||{}));
     // Экран гонки строится вручную в beginRace — рендер здесь стёр бы дорожки
@@ -407,12 +464,13 @@ class HorseRacingApp extends Application {
     if (this._interval) clearInterval(this._interval);
 
     const state  = getState();
-    const horses = state.horses || HORSES.map(h=>({...h}));
+    const horses = stripLegacyNames(state.horses || HORSES.map(h=>({...h})));
 
     this._winner     = winner;
     this._done       = false;
     this._resolved   = false;
     this._raceActive = true; // блокирует ре-рендеры до конца гонки
+    this._lastSyncPhase = 'racing';
     this._bgOffset  = 0;
     this._positions = {};
     this._speeds    = {};
@@ -490,11 +548,11 @@ class HorseRacingApp extends Application {
           this._done = true;
           clearInterval(this._interval);
           // Show winner banner
-          const wh = horses.find(h => h.id === winner);
+          const wi  = horses.findIndex(h => h.id === winner);
           const bar = document.getElementById('winner-bar');
           const nm  = document.getElementById('winner-name');
           if (bar) bar.style.display = 'block';
-          if (nm)  nm.textContent = wh?.name || winner;
+          if (nm)  nm.textContent = wi >= 0 ? horseName(horses[wi], wi) : winner;
           setTimeout(() => this._resolve(), 2000);
         }
       }, 80);
@@ -506,36 +564,46 @@ class HorseRacingApp extends Application {
     this._resolved   = true;
     this._raceActive = false;   // рендеры снова разрешены
 
+    const owner = this._raceOwner;
+    this._raceOwner = false;
     const state = getState();
-    state.phase = 'results';
-    const wh    = state.horses?.find(h => h.id === state.winner);
-    const odds  = wh?.odds || 2;
-    const cur   = game.settings.get(MODULE_ID, 'currencyName');
 
-    if (game.user.isGM) {
-      const bal  = getBalances();
-      const pays = [];
-      for (const [uid, bets] of Object.entries(state.bets||{})) {
-        const bet = bets[state.winner] || 0;
-        if (bet > 0) {
-          const win = Math.floor(bet * odds);
-          // ГМу выигрыш в баланс не пишем — его кошелёк бесконечен
-          if (!game.users.get(uid)?.isGM) bal[uid] = (bal[uid]||0) + win;
-          pays.push({ name: game.users.get(uid)?.name || uid, win });
-        }
-      }
-      await game.settings.set(MODULE_ID, 'playerBalances', bal);
-      await saveState(state);
-
-      let msg = `🏆 <b>Победитель: ${wh?.name || state.winner}!</b> (×${odds})<br><br>`;
-      msg += pays.length
-        ? `<b>Выплаты:</b><br>` + pays.map(p=>`• ${p.name}: <b>${p.win} ${cur}</b>`).join('<br>')
-        : `Никто не поставил на победителя.`;
-      ChatMessage.create({ content: msg });
-      this.render(true);
+    // Остальные клиенты (игроки и второй ГМ) не платят и не рендерят сами:
+    // ждут syncState с фазой results. Но если он уже пришёл во время
+    // анимации — перерисовываемся сейчас, иначе экран гонки так и висит.
+    if (!owner || state.phase !== 'racing') {
+      const phase = this._lastSyncPhase ?? state.phase;
+      if (phase && phase !== 'racing') this.render(true);
+      return;
     }
-    // Игроки не рендерятся сами: дождутся syncState от ГМа с фазой results,
-    // иначе они бы перерисовали экран гонки со старой фазой racing.
+
+    state.phase = 'results';
+    const wi    = (state.horses || []).findIndex(h => h.id === state.winner);
+    const wh    = state.horses?.[wi];
+    const odds  = wh?.odds || 2;
+    const cur   = currencyName();
+
+    const bal  = getBalances();
+    const pays = [];
+    for (const [uid, bets] of Object.entries(state.bets||{})) {
+      const bet = bets[state.winner] || 0;
+      if (bet > 0) {
+        const win = Math.floor(bet * odds);
+        // ГМу выигрыш в баланс не пишем — его кошелёк бесконечен
+        if (!game.users.get(uid)?.isGM) bal[uid] = (bal[uid]||0) + win;
+        pays.push({ name: foundry.utils.escapeHTML(game.users.get(uid)?.name || uid), win });
+      }
+    }
+    await game.settings.set(MODULE_ID, 'playerBalances', bal);
+    await saveState(state);
+
+    const winnerLabel = wh ? horseName(wh, wi) : state.winner;
+    let msg = T('Chat.Winner', { name: winnerLabel, odds }) + '<br><br>';
+    msg += pays.length
+      ? T('Chat.Payouts') + '<br>' + pays.map(p=>`• ${p.name}: <b>${p.win} ${cur}</b>`).join('<br>')
+      : T('Chat.NoWinners');
+    ChatMessage.create({ content: msg });
+    this.render(true);
   }
 
   close(...args) {

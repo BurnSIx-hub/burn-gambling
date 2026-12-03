@@ -1,0 +1,63 @@
+{
+  "HORSERACING.WindowTitle": "🏇 Тотализатор",
+  "HORSERACING.ToolbarButton": "Тотализатор",
+
+  "HORSERACING.HorseN": "Лошадь {n}",
+
+  "HORSERACING.Settings.Currency": "Название валюты",
+  "HORSERACING.Settings.CurrencyHint": "Как называются деньги на скачках. Пусто — берётся значение по умолчанию для текущего языка.",
+  "HORSERACING.CurrencyDefault": "монет",
+
+  "HORSERACING.Btn.OpenBets": "Открыть ставки",
+  "HORSERACING.Btn.GiveCoins": "Выдать монеты",
+  "HORSERACING.Btn.OpenAll": "Открыть всем",
+  "HORSERACING.Btn.Back": "Назад",
+  "HORSERACING.Btn.BackRefund": "Назад (вернуть ставки)",
+
+  "HORSERACING.Setup.PlayerBalances": "Балансы игроков",
+  "HORSERACING.Setup.Waiting": "Ожидайте начала гонки...",
+  "HORSERACING.Balance": "Баланс:",
+
+  "HORSERACING.Bet.RaceTitle": "СКАЧКИ",
+  "HORSERACING.Bet.Open": "● ПРИЁМ СТАВОК",
+  "HORSERACING.Bet.TotalPool": "Общий пул:",
+  "HORSERACING.Bet.Selected": "ВЫБРАНО",
+  "HORSERACING.Bet.PickHorse": "— выберите —",
+  "HORSERACING.Bet.QuickBet": "БЫСТРАЯ СТАВКА",
+  "HORSERACING.Bet.CustomAmount": "Своя сумма...",
+  "HORSERACING.Bet.Place": "ПОСТАВИТЬ",
+
+  "HORSERACING.Table.Num": "№",
+  "HORSERACING.Table.Horse": "ЛОШАДЬ",
+  "HORSERACING.Table.Chance": "ШАНС",
+  "HORSERACING.Table.Odds": "КОЭФ.",
+  "HORSERACING.Table.Pool": "В ПУЛЕ",
+
+  "HORSERACING.GM.WinnerLabel": "GM: ПОБЕДИТЕЛЬ",
+  "HORSERACING.GM.Random": "Случайный",
+  "HORSERACING.GM.Start": "СТАРТ!",
+
+  "HORSERACING.Race.Started": "🏁 ГОНКА НАЧАЛАСЬ",
+  "HORSERACING.Race.WinnerBanner": "🏆 ПОБЕДИТЕЛЬ:",
+
+  "HORSERACING.Results.OddsLabel": "Коэффициент",
+  "HORSERACING.Results.FinalBalances": "Итоговые балансы",
+
+  "HORSERACING.Give.Title": "💰 Выдать монеты",
+  "HORSERACING.Give.Player": "Игрок:",
+  "HORSERACING.Give.AllPlayers": "— Всем игрокам —",
+  "HORSERACING.Give.Amount": "Сумма:",
+  "HORSERACING.Give.Confirm": "Выдать",
+  "HORSERACING.Give.Cancel": "Отмена",
+
+  "HORSERACING.Notif.NotEnough": "Недостаточно средств!",
+  "HORSERACING.Notif.BetAccepted": "Ставка принята!",
+
+  "HORSERACING.Chat.BetsOpen": "🏇 <b>Ставки открыты!</b> Делайте ставки — гонка скоро начнётся.",
+  "HORSERACING.Chat.BetsCancelled": "🏇 Приём ставок отменён, ставки возвращены.",
+  "HORSERACING.Chat.Given": "💰 Выдано <b>{amount} {currency}</b> → {target}.",
+  "HORSERACING.Chat.AllPlayers": "всем игрокам",
+  "HORSERACING.Chat.Winner": "🏆 <b>Победитель: {name}!</b> (×{odds})",
+  "HORSERACING.Chat.Payouts": "<b>Выплаты:</b>",
+  "HORSERACING.Chat.NoWinners": "Никто не поставил на победителя."
+}

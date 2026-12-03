@@ -274,6 +274,7 @@ export class UnoApp extends foundry.applications.api.ApplicationV2 {
 
   // Render a UNO card face
   _unoCard(card, _hidden = false, cardIdx = -1, playerIdx = -1, extra = "") {
+    if (!card || card.hidden) return this._unoCardBack(); // карта, скрытая от этого клиента
     const symbols = {
       "0":"0","1":"1","2":"2","3":"3","4":"4","5":"5","6":"6","7":"7","8":"8","9":"9",
       "skip":"⏭","reverse":"🔄","draw2":"+2","wild":"★","wild4":"+4",

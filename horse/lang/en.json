@@ -1,8 +1,63 @@
 {
-  "HORSERACING.Title": "Horse Racing Totalizator",
-  "HORSERACING.NewRace": "New Race",
-  "HORSERACING.OpenBets": "Open Bets",
-  "HORSERACING.StartRace": "Start Race",
-  "HORSERACING.PlaceBet": "Place Bet",
-  "HORSERACING.Currency": "Coins"
+  "HORSERACING.WindowTitle": "🏇 Totalizator",
+  "HORSERACING.ToolbarButton": "Totalizator",
+
+  "HORSERACING.HorseN": "Horse {n}",
+
+  "HORSERACING.Settings.Currency": "Currency name",
+  "HORSERACING.Settings.CurrencyHint": "What the money at the races is called. Leave empty to use the default for the current language.",
+  "HORSERACING.CurrencyDefault": "coins",
+
+  "HORSERACING.Btn.OpenBets": "Open bets",
+  "HORSERACING.Btn.GiveCoins": "Give coins",
+  "HORSERACING.Btn.OpenAll": "Open for everyone",
+  "HORSERACING.Btn.Back": "Back",
+  "HORSERACING.Btn.BackRefund": "Back (refund bets)",
+
+  "HORSERACING.Setup.PlayerBalances": "Player balances",
+  "HORSERACING.Setup.Waiting": "Waiting for the race to start...",
+  "HORSERACING.Balance": "Balance:",
+
+  "HORSERACING.Bet.RaceTitle": "HORSE RACING",
+  "HORSERACING.Bet.Open": "● BETS OPEN",
+  "HORSERACING.Bet.TotalPool": "Total pool:",
+  "HORSERACING.Bet.Selected": "SELECTED",
+  "HORSERACING.Bet.PickHorse": "— pick a horse —",
+  "HORSERACING.Bet.QuickBet": "QUICK BET",
+  "HORSERACING.Bet.CustomAmount": "Custom amount...",
+  "HORSERACING.Bet.Place": "PLACE BET",
+
+  "HORSERACING.Table.Num": "#",
+  "HORSERACING.Table.Horse": "HORSE",
+  "HORSERACING.Table.Chance": "CHANCE",
+  "HORSERACING.Table.Odds": "ODDS",
+  "HORSERACING.Table.Pool": "IN POOL",
+
+  "HORSERACING.GM.WinnerLabel": "GM: WINNER",
+  "HORSERACING.GM.Random": "Random",
+  "HORSERACING.GM.Start": "START!",
+
+  "HORSERACING.Race.Started": "🏁 THE RACE IS ON",
+  "HORSERACING.Race.WinnerBanner": "🏆 WINNER:",
+
+  "HORSERACING.Results.OddsLabel": "Odds",
+  "HORSERACING.Results.FinalBalances": "Final balances",
+
+  "HORSERACING.Give.Title": "💰 Give coins",
+  "HORSERACING.Give.Player": "Player:",
+  "HORSERACING.Give.AllPlayers": "— All players —",
+  "HORSERACING.Give.Amount": "Amount:",
+  "HORSERACING.Give.Confirm": "Give",
+  "HORSERACING.Give.Cancel": "Cancel",
+
+  "HORSERACING.Notif.NotEnough": "Not enough funds!",
+  "HORSERACING.Notif.BetAccepted": "Bet accepted!",
+
+  "HORSERACING.Chat.BetsOpen": "🏇 <b>Bets are open!</b> Place your bets — the race starts soon.",
+  "HORSERACING.Chat.BetsCancelled": "🏇 Betting cancelled, all bets refunded.",
+  "HORSERACING.Chat.Given": "💰 Gave <b>{amount} {currency}</b> → {target}.",
+  "HORSERACING.Chat.AllPlayers": "all players",
+  "HORSERACING.Chat.Winner": "🏆 <b>Winner: {name}!</b> (×{odds})",
+  "HORSERACING.Chat.Payouts": "<b>Payouts:</b>",
+  "HORSERACING.Chat.NoWinners": "Nobody bet on the winner."
 }

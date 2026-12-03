@@ -230,7 +230,7 @@ export class DurakApp extends foundry.applications.api.ApplicationV2 {
   }
 
   _card(card, hidden=false, skin="classic") {
-    if (!card || hidden) return `<div class="poker-card back skin-${skin}"></div>`;
+    if (!card || hidden || card.hidden) return `<div class="poker-card back skin-${skin}"></div>`;
     const red = card.suit==="♥"||card.suit==="♦";
     return `<div class="poker-card ${red?"red":"black"}">
       <div class="p-rank">${card.rank}</div><div class="p-suit">${card.suit}</div>

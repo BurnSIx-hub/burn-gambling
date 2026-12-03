@@ -219,7 +219,7 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
 
       ${isGM ? this._buildGMHTML({ stakes, unoRules }) : ""}
 
-      <div class="pset-group">
+      ${isGM ? `<div class="pset-group">
         <label>🟢 ${L("Settings.FeltLabel")} <span style="font-size:.75em;color:#70a060">${L("Settings.ForAll")}</span></label>
         <div class="color-swatches">${swatches}</div>
         <div class="color-custom">
@@ -227,7 +227,7 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
           <input type="color" id="felt-custom-color" value="${feltColor}">
           <button id="felt-apply-custom" class="sm b">${L("Settings.Apply")}</button>
         </div>
-      </div>
+      </div>` : ""}
 
       <div class="pset-group">
         <label>⌨ ${L("Settings.Hotkeys")}</label>
@@ -322,7 +322,9 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
         r.style.setProperty("--cg-font", `'${_font}'`);
         r.style.setProperty("--cg-font-title", `'${_font}'`);
       });
-      await PokerSettings.setFeltColor(_color);
+      // Цвет стола — настройка мира «для всех»: у игрока на неё нет прав,
+      // раньше сохранение падало и окно не закрывалось. Секция у него скрыта.
+      if (game.user.isGM) await PokerSettings.setFeltColor(_color);
       ui.notifications.info(L("Settings.Saved"));
       this.close();
     });

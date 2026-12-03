@@ -39,7 +39,7 @@ export class DurakGame {
   constructor() { this.S = durakInitialState(); window._durakGame = this; }
 
   push() {
-    window._pokerEmit?.("DURAK_STATE", { state: this.S });
+    window._pokerSendState?.("DURAK_STATE", this.S); // каждому своя копия, см. state-view.mjs
     window._durakApp?.onStateUpdate(this.S);
   }
   log(msg) { this.S.log.unshift(msg); if(this.S.log.length>60) this.S.log.pop(); }
@@ -243,8 +243,9 @@ export class DurakGame {
     }
     if (this.S.players[this.S.attackerIdx]?.outOfGame)
       this.S.attackerIdx = this._nextAlive(this.S.attackerIdx);
-    if (this.S.players[this.S.defenderIdx]?.outOfGame)
-      this.S.defenderIdx = this._nextAlive(this.S.defenderIdx);
+    // Защищается всегда следующий живой после атакующего. Прежняя правка
+    // по отдельности могла сделать атакующего и защитника одним игроком.
+    this.S.defenderIdx = this._nextAlive(this.S.attackerIdx);
     this.S.activeIdx = this.S.attackerIdx;
     this.push();
   }

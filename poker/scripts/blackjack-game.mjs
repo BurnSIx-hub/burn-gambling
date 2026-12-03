@@ -46,7 +46,7 @@ export class BlackjackGame {
   constructor(){this.S=bjInitialState();window._bjGame=this;}
 
   push(){
-    window._pokerEmit?.("BJ_STATE",{state:this.S});
+    window._pokerSendState?.("BJ_STATE", this.S); // каждому своя копия, см. state-view.mjs
     window._bjApp?.onStateUpdate(this.S);
   }
   log(msg){this.S.log.unshift(msg);if(this.S.log.length>40)this.S.log.pop();}
@@ -87,6 +87,14 @@ export class BlackjackGame {
   }
 
   newRound(){
+    // Пустой банк — игра окончена (так и пишет BankEmpty). Раньше открывалась
+    // фаза ставок, где любая ставка обрезалась до 0 и раздача не начиналась.
+    if(this.S.dealerBank<0.01){
+      this.S.phase="result";
+      this.log(game.i18n.localize("POKER.BJ.BankEmpty"));
+      if(game.user.isGM)ui.notifications?.warn(game.i18n.localize("POKER.BJ.BankEmpty"));
+      this.push();return;
+    }
     this.S.roundNum++;
     this.S.deck=buildDeck();
     this.S.dealer={hand:[],hidden:true};
@@ -113,6 +121,8 @@ export class BlackjackGame {
   async placeBet({playerIdx,amount}){
     const p=this.S.players[playerIdx];
     if(!p||p.sittingOut||this.S.phase!=="betting")return;
+    amount=Number(amount);
+    if(!Number.isFinite(amount)||amount<=0)return;
     const actor=p.actorId?game.actors.get(p.actorId):null;
     if(actor&&isCurrencyMode(this.S.stakes))p.platinum=getActorFunds(actor,this.S.stakes);
     const bet=Math.min(Math.max(0.5,amount),p.platinum,this.S.dealerBank);
@@ -171,7 +181,13 @@ export class BlackjackGame {
     if(!p||p.done||p.stood||p.busted||p.hand.length!==2||this.S.currentPlayerIdx!==playerIdx)return;
     const actor=p.actorId?game.actors.get(p.actorId):null;
     if(actor&&isCurrencyMode(this.S.stakes))p.platinum=getActorFunds(actor,this.S.stakes);
-    const extra=Math.min(p.bet,p.platinum,this.S.dealerBank-p.bet);
+    // Деньги списываются только в конце раунда, поэтому доставить можно
+    // не больше, чем осталось сверх уже сделанной ставки.
+    const extra=Math.round(Math.min(p.bet,p.platinum-p.bet,this.S.dealerBank-p.bet)*100)/100;
+    if(!(extra>0)){
+      if(game.user.isGM)ui.notifications?.warn(game.i18n.format("POKER.BJ.CantDouble",{name:p.name}));
+      this.push();return;
+    }
     p.bet=Math.round((p.bet+extra)*100)/100;
     p.hand.push(this.S.deck.pop());
     window._pokerSound?.("put_card.mp3");

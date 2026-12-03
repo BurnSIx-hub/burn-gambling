@@ -180,6 +180,7 @@
   "POKER.BJ.LoseN": "Проигрыш ({pt} vs {dt})",
   "POKER.BJ.DealerWord": "Дилер",
   "POKER.BJ.BankEmpty": "💸 Банк дилера опустел! Игра завершена.",
+  "POKER.BJ.CantDouble": "{name}: не хватает денег на удвоение.",
   "POKER.BJ.PlaceBetBtn": "✔ Ставить",
   "POKER.BJ.NpcHit": "+Карта",
   "POKER.BJ.NpcStand": "Стоп",

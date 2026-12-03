@@ -103,7 +103,7 @@ export class BlackjackApp extends foundry.applications.api.ApplicationV2 {
         ${p.result?`<div class="player-bets" style="color:${p.isWinner?"#80ff80":p.isPush?"#f0c040":"#ff8080"}">${p.result}</div>`:""}
         <div class="hand-cards">
           ${p.hand.map(c=>this._card(c, !showCards, skin)).join("")}
-          ${p.hand.length>0?`<div class="bj-total ${total>21?"bust":total===21?"bj21":""}">${total>21?"💥":total===21?"🎯":""}${total}</div>`:""}
+          ${p.hand.length>0&&showCards?`<div class="bj-total ${total>21?"bust":total===21?"bj21":""}">${total>21?"💥":total===21?"🎯":""}${total}</div>`:""}
         </div>
         ${this._seatControls(S, p, i, isTurn, isGM, isMe)}
       </div>`;
@@ -129,7 +129,7 @@ export class BlackjackApp extends foundry.applications.api.ApplicationV2 {
   }
 
   _card(card, hidden=false, skin="classic") {
-    if (hidden) return `<div class="poker-card back skin-${skin}"></div>`;
+    if (hidden || !card || card.hidden) return `<div class="poker-card back skin-${skin}"></div>`;
     const red = card.suit==="♥"||card.suit==="♦";
     return `<div class="poker-card ${red?"red":"black"}">
       <div class="p-rank">${card.rank}</div><div class="p-suit">${card.suit}</div>
