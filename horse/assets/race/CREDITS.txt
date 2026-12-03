@@ -1,0 +1,3 @@
+Horse model: "Horse" from Quaternius "Animated Animals" (CC0 1.0), https://quaternius.com
+Trees, bushes, rocks: Quaternius "Stylized Nature MegaKit" (CC0 1.0), https://quaternius.com
+Jockey, racetrack, grandstand, sprites and backgrounds: rendered in Blender for burn-gambling.
