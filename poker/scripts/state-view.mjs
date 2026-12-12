@@ -10,12 +10,13 @@ export const HIDDEN_CARD = Object.freeze({ hidden: true });
 /**
  * Место idx принадлежит пользователю, если оно за ним закреплено.
  * Блэкджек, дурак и UNO позволяют единственному активному игроку без места
- * вести единственное свободное место — правило повторено из окон игр.
+ * вести единственное свободное место; покер — нет.
  */
-export function ownsSeat(players, idx, user, activePlayers) {
+export function ownsSeat(kind, players, idx, user, activePlayers) {
   const p = players?.[idx];
   if (!p || !user) return false;
   if (p.userId) return p.userId === user.id;
+  if (kind === "poker") return false;
   if (players.some(x => x.userId === user.id)) return false;
   const unassigned = players.filter(x => !x.userId);
   return unassigned.length === 1 && activePlayers.length === 1 && activePlayers[0].id === user.id;
@@ -29,7 +30,7 @@ function revealed(kind, S, p) {
       const live = S.players.filter(x => !x.folded);
       return S.phase === "showdown" && !p.folded && live.length > 1;
     }
-    case "blackjack": return S.phase === "dealer" || S.phase === "result";
+    case "blackjack": return S.phase === "result";
     case "durak":
     case "uno":       return S.phase === "gameover";
   }
@@ -45,10 +46,10 @@ export function viewFor(kind, S, user, activePlayers) {
   const V = structuredClone(S);
   V.deck = (S.deck || []).map(() => HIDDEN_CARD);
   V.players = (V.players || []).map((p, i) => {
-    if (ownsSeat(S.players, i, user, activePlayers) || revealed(kind, S, S.players[i])) return p;
+    if (ownsSeat(kind, S.players, i, user, activePlayers) || revealed(kind, S, S.players[i])) return p;
     const q = { ...p, hand: (p.hand || []).map(() => HIDDEN_CARD) };
     // Сила руки тоже выдаёт карты — до вскрытия её нет
-    delete q.handScore; delete q._tiebreak;
+    delete q.handRank;
     return q;
   });
   // Закрытая карта дилера

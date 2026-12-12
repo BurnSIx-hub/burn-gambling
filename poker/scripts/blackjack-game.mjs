@@ -1,289 +1,233 @@
 // ============================================================
 // Card Games VTT — scripts/blackjack-game.mjs
-// v2: Dealer bank · Round history · Sounds
+// Блэкджек против банка дилера. Деньги ходят только в конце раунда.
 // ============================================================
 
-import { getStakesConfig, setDisplayStakes, isCurrencyMode,
-         getActorFunds, deductFunds, addFunds, startingFunds, fmt } from "./currency.mjs";
-export { fmt };
+import { bus, L, LF, r2, shuffle, seatNotify } from "./bus.mjs";
+import { getStakesConfig, isCurrencyMode, getActorFunds, startingFunds,
+         settleFunds, toUnit, fmt } from "./currency.mjs";
 
-const SUITS=["♠","♥","♦","♣"];
-const RANKS=["2","3","4","5","6","7","8","9","10","J","Q","K","A"];
-const DEALER_BANK_DEFAULT=200;
+const SUITS = ["♠","♥","♦","♣"];
+const RANKS = ["2","3","4","5","6","7","8","9","10","J","Q","K","A"];
+const DEALER_BANK_DEFAULT = 200;
 
-function buildDeck(){
-  const d=[];
-  for(const s of SUITS)for(const r of RANKS)d.push({rank:r,suit:s});
-  return d.sort(()=>Math.random()-.5);
-}
-function cardValue(card){
-  if(["J","Q","K"].includes(card.rank))return 10;
-  if(card.rank==="A")return 11;
-  return parseInt(card.rank);
-}
-function handTotal(hand){
-  let total=0,aces=0;
-  for(const c of hand){total+=cardValue(c);if(c.rank==="A")aces++;}
-  while(total>21&&aces>0){total-=10;aces--;}
+const buildDeck = () => shuffle(SUITS.flatMap(suit => RANKS.map(rank => ({ rank, suit }))));
+const cardValue = (c) => c.rank === "A" ? 11 : (Number(c.rank) || 10);
+
+export function bjTotal(hand) {
+  let total = 0, aces = 0;
+  for (const c of hand) { if (c.hidden) continue; total += cardValue(c); if (c.rank === "A") aces++; }
+  while (total > 21 && aces-- > 0) total -= 10;
   return total;
 }
-export function bjTotal(hand){return handTotal(hand);}
 
-export const bjInitialState=()=>({
-  phase:"setup",
-  stakes:{mode:"none",key:"gp",stack:1000}, // captured at startGame
-  players:[],
-  dealer:{hand:[],hidden:true},
-  dealerBank:DEALER_BANK_DEFAULT,
-  deck:[],
-  log:[],
-  currentPlayerIdx:0,
-  roundHistory:[],
-  roundNum:0,
+/** Наименьшая ставка: монеты с листа не дробятся. */
+const minBet = (S) => isCurrencyMode(S.stakes) ? 1 : 0.5;
+
+/** Потолок ставки: банк поровну на всех, кто играет раунд, — чтобы выиграть мог каждый. */
+export function bjMaxBet(S) {
+  const n = S.players.filter(p => !p.sittingOut).length || 1;
+  return Math.max(minBet(S), Math.floor(S.dealerBank / n));
+}
+/** Сколько можно доставить при удвоении (0 — удвоить нечем). */
+export function bjDoubleExtra(S, p) {
+  const atRisk = S.players.reduce((t, q) => t + (q.bet || 0), 0);
+  return Math.max(0, toUnit(Math.min(p.bet, p.platinum - p.bet, S.dealerBank - atRisk), S.stakes));
+}
+
+export const bjInitialState = () => ({
+  phase: "setup",          // setup | betting | playing | result
+  stakes: { mode: "none", key: "gp", stack: 1000 }, // captured at startGame
+  players: [],
+  dealer: { hand: [], hidden: true },
+  dealerBank: DEALER_BANK_DEFAULT,
+  deck: [], log: [],
+  currentPlayerIdx: 0,
+  roundNum: 0,
 });
 
 export class BlackjackGame {
-  constructor(){this.S=bjInitialState();window._bjGame=this;}
+  static KIND = "blackjack";
+  constructor(state) { this.S = state ?? bjInitialState(); bus.game = this; }
 
-  push(){
-    window._pokerSendState?.("BJ_STATE", this.S); // каждому своя копия, см. state-view.mjs
-    window._bjApp?.onStateUpdate(this.S);
-  }
-  log(msg){this.S.log.unshift(msg);if(this.S.log.length>40)this.S.log.pop();}
+  push() { bus.sendState(this); }
+  log(msg) { this.S.log.unshift(msg); if (this.S.log.length > 40) this.S.log.pop(); }
+  _f(v) { return fmt(v, this.S.stakes); }
 
-  startGame({players,dealerBank=DEALER_BANK_DEFAULT}){
-    const stakes=getStakesConfig();
-    this.S.stakes=stakes;
-    setDisplayStakes(stakes);
-    const built=[],excluded=[];
-    for(const p of players){
-      const actor=p.actorId?game.actors.get(p.actorId):null;
-      const funds=startingFunds(actor,stakes);
-      // currency mode: minimum bet is 0.5 — no funds, no seat
-      if(isCurrencyMode(stakes)&&funds<0.5){
-        excluded.push(actor?.name??game.i18n.localize("POKER.P.Player"));
-        continue;
-      }
-      built.push({name:actor?.name??game.i18n.localize("POKER.P.Player"),actorId:p.actorId,userId:p.userId,
-        platinum:funds,
-        hand:[],bet:0,stood:false,busted:false,done:false,sittingOut:false,
-        result:"",isWinner:false,sessionWon:0,sessionLost:0});
+  startGame({ players }) {
+    const S = this.S, stakes = S.stakes = getStakesConfig();
+    const built = [], excluded = [];
+    for (const p of players) {
+      const actor = p.actorId ? game.actors.get(p.actorId) : null;
+      const name = actor?.name ?? L("P.Player");
+      const funds = startingFunds(actor, stakes);
+      if (funds < minBet(S)) { excluded.push(name); continue; }
+      built.push({ name, actorId: p.actorId, userId: p.userId, platinum: funds,
+        hand: [], bet: 0, done: false, natural: false, sittingOut: false, result: "", isWinner: false, isPush: false });
     }
-    if(excluded.length){
-      const msg=game.i18n.format("POKER.Stakes.Excluded",{names:excluded.join(", ")});
+    if (excluded.length) {
+      const msg = LF("Stakes.Excluded", { names: excluded.join(", ") });
       ui.notifications?.warn(msg);
       this.log(msg);
     }
-    if(built.length<1){
-      ui.notifications?.warn(game.i18n.localize("POKER.Stakes.TooFewWithFunds"));
-      this.S.phase="setup";this.push();return;
+    if (!built.length) {
+      ui.notifications?.warn(L("Stakes.TooFewWithFunds"));
+      S.phase = "setup"; this.push(); return;
     }
-    this.S.players=built;
-    this.S.dealerBank=dealerBank;
-    this.S.roundNum=0;
-    this.S.roundHistory=[];
-    this.log(game.i18n.format("POKER.BJ.LogStart",{n:fmt(dealerBank)}));
+    S.players = built;
+    S.phase = "result";                // отсюда newRound и стартует
+    this.log(LF("BJ.LogStart", { n: this._f(S.dealerBank) }));
     this.newRound();
   }
 
-  newRound(){
-    // Пустой банк — игра окончена (так и пишет BankEmpty). Раньше открывалась
-    // фаза ставок, где любая ставка обрезалась до 0 и раздача не начиналась.
-    if(this.S.dealerBank<0.01){
-      this.S.phase="result";
-      this.log(game.i18n.localize("POKER.BJ.BankEmpty"));
-      if(game.user.isGM)ui.notifications?.warn(game.i18n.localize("POKER.BJ.BankEmpty"));
-      this.push();return;
-    }
-    this.S.roundNum++;
-    this.S.deck=buildDeck();
-    this.S.dealer={hand:[],hidden:true};
-    this.S.currentPlayerIdx=0;
-    this.S.players.forEach(p=>{
-      if(isCurrencyMode(this.S.stakes)){
-        const actor=p.actorId?game.actors.get(p.actorId):null;
-        if(actor)p.platinum=getActorFunds(actor,this.S.stakes);
+  async newRound() {
+    const S = this.S;
+    if (S.phase !== "result") return;
+    S.phase = "dealing";               // второй клик «Новый раунд» сюда уже не войдёт
+    await this._saved;
+    const stop = (msg) => { ui.notifications?.warn(msg); this.log(msg); S.phase = "result"; this.push(); };
+    if (S.dealerBank < minBet(S)) return stop(L("BJ.BankEmpty"));
+    S.roundNum++;
+    S.deck = buildDeck();
+    S.dealer = { hand: [], hidden: true };
+    S.currentPlayerIdx = 0;
+    for (const p of S.players) {
+      if (isCurrencyMode(S.stakes)) {
+        const actor = p.actorId ? game.actors.get(p.actorId) : null;
+        if (actor) p.platinum = getActorFunds(actor, S.stakes);
       }
-      p.hand=[];p.bet=0;p.stood=false;p.busted=false;p.done=false;p.result="";p.isWinner=false;p.isPush=false;
+      p.hand = []; p.bet = 0; p.result = "";
+      p.natural = p.isWinner = p.isPush = false;
       // broke players sit the round out instead of blocking the deal
-      p.sittingOut=p.platinum<0.5;
-      if(p.sittingOut){
-        p.done=true;p.result="—";
-        this.log(game.i18n.format("POKER.Stakes.SitOut",{name:p.name}));
-      }
-    });
-    this.S.phase="betting";
-    window._pokerSound?.("new_round.mp3");
-    this.log(game.i18n.format("POKER.BJ.LogRound",{n:this.S.roundNum,bank:fmt(this.S.dealerBank)}));
+      p.done = p.sittingOut = p.platinum < minBet(S);
+      if (p.sittingOut) { p.result = "—"; this.log(LF("Stakes.SitOut", { name: p.name })); }
+    }
+    if (S.players.every(p => p.sittingOut)) return stop(L("Stakes.TooFewWithFunds"));
+    S.phase = "betting";
+    bus.sound("new_round.mp3");
+    this.log(LF("BJ.LogRound", { n: S.roundNum, bank: this._f(S.dealerBank) }));
     this.push();
   }
 
-  async placeBet({playerIdx,amount}){
-    const p=this.S.players[playerIdx];
-    if(!p||p.sittingOut||this.S.phase!=="betting")return;
-    amount=Number(amount);
-    if(!Number.isFinite(amount)||amount<=0)return;
-    const actor=p.actorId?game.actors.get(p.actorId):null;
-    if(actor&&isCurrencyMode(this.S.stakes))p.platinum=getActorFunds(actor,this.S.stakes);
-    const bet=Math.min(Math.max(0.5,amount),p.platinum,this.S.dealerBank);
-    p.bet=Math.round(bet*100)/100;
-    this.log(game.i18n.format("POKER.BJ.LogBet",{name:p.name,n:fmt(p.bet)}));
-    if(this.S.players.every(p2=>p2.bet>0||p2.sittingOut))this._dealInitial();
+  placeBet({ playerIdx, amount }) {
+    const S = this.S, p = S.players[playerIdx];
+    if (S.phase !== "betting" || !p || p.sittingOut || p.bet > 0) return;
+    amount = Number(amount);
+    if (!(amount > 0)) return;
+    const max = bjMaxBet(S);
+    if (amount > max && p.platinum > max) seatNotify(p, "BJ.BetCapped", { n: this._f(max) });
+    p.bet = toUnit(Math.min(Math.max(minBet(S), amount), p.platinum, max), S.stakes);
+    this.log(LF("BJ.LogBet", { name: p.name, n: this._f(p.bet) }));
+    if (S.players.every(q => q.bet > 0 || q.sittingOut)) this._dealInitial();
     else this.push();
   }
 
-  async _dealInitial(){
-    this.S.phase="playing";
-    window._pokerSound?.("dealing.mp3");
-    for(const p of this.S.players)if(!p.sittingOut)p.hand=[this.S.deck.pop(),this.S.deck.pop()];
-    this.S.dealer.hand=[this.S.deck.pop(),this.S.deck.pop()];
-    this.S.dealer.hidden=true;
-    this.S.players.forEach(p=>{
-      if(p.sittingOut)return;
-      if(handTotal(p.hand)===21){p.done=true;p.result="Blackjack!";this.log(game.i18n.format("POKER.BJ.LogBJ",{name:p.name}));}
-    });
-    this.S.currentPlayerIdx=this._nextActive(0);
-    if(this.S.currentPlayerIdx===-1){await this._dealerTurn();return;}
-    this.log(game.i18n.format("POKER.BJ.LogTurn",{name:this.S.players[this.S.currentPlayerIdx].name}));
+  _dealInitial() {
+    const S = this.S;
+    S.phase = "playing";
+    bus.sound("dealing.mp3");
+    for (const p of S.players) {
+      if (p.sittingOut) continue;
+      p.hand = [S.deck.pop(), S.deck.pop()];
+      if (bjTotal(p.hand) === 21) { p.done = p.natural = true; this.log(LF("BJ.LogBJ", { name: p.name })); }
+    }
+    S.dealer.hand = [S.deck.pop(), S.deck.pop()];
+    this._advance(0);
+  }
+
+  /** Ход — первому из неоконченных мест начиная с from; таких нет — дилеру. */
+  _advance(from) {
+    const S = this.S, next = S.players.findIndex((p, i) => i >= from && !p.done);
+    if (next < 0) return this._dealerTurn();
+    S.currentPlayerIdx = next;
+    this.log(LF("BJ.LogTurn", { name: S.players[next].name }));
     this.push();
   }
 
-  _nextActive(from){
-    for(let i=from;i<this.S.players.length;i++){
-      if(!this.S.players[i].done&&!this.S.players[i].stood&&!this.S.players[i].busted)return i;
-    }
-    return -1;
+  _turnOf(idx) {
+    const S = this.S;
+    return S.phase === "playing" && S.currentPlayerIdx === idx ? S.players[idx] : null;
   }
 
-  async playerHit({playerIdx}){
-    const p=this.S.players[playerIdx];
-    if(!p||p.done||p.stood||p.busted||this.S.phase!=="playing")return;
-    if(this.S.currentPlayerIdx!==playerIdx)return;
+  _takeCard(p) {
     p.hand.push(this.S.deck.pop());
-    window._pokerSound?.("put_card.mp3");
-    const total=handTotal(p.hand);
-    this.log(game.i18n.format("POKER.BJ.LogHit",{name:p.name,total}));
-    if(total>21){p.busted=true;p.done=true;p.result=game.i18n.localize("POKER.BJ.ResBust");this.log(game.i18n.format("POKER.BJ.LogBust",{name:p.name}));await this._advance();}
-    else if(total===21){p.done=true;p.result="21!";this.log(`🎯 ${p.name} — 21!`);await this._advance();}
-    else this.push();
+    bus.sound("put_card.mp3");
+    return bjTotal(p.hand);
   }
 
-  async playerStand({playerIdx}){
-    const p=this.S.players[playerIdx];
-    if(!p||p.done||p.stood||p.busted||this.S.currentPlayerIdx!==playerIdx)return;
-    p.stood=true;p.done=true;
-    this.log(game.i18n.format("POKER.BJ.LogStand",{name:p.name,total:handTotal(p.hand)}));
-    await this._advance();
+  playerHit({ playerIdx }) {
+    const p = this._turnOf(playerIdx); if (!p) return;
+    const total = this._takeCard(p);
+    this.log(LF("BJ.LogHit", { name: p.name, total }));
+    if (total < 21) return this.push();
+    p.done = true;
+    this.log(total > 21 ? LF("BJ.LogBust", { name: p.name }) : `🎯 ${p.name} — 21!`);
+    this._advance(playerIdx + 1);
   }
 
-  async playerDouble({playerIdx}){
-    const p=this.S.players[playerIdx];
-    if(!p||p.done||p.stood||p.busted||p.hand.length!==2||this.S.currentPlayerIdx!==playerIdx)return;
-    const actor=p.actorId?game.actors.get(p.actorId):null;
-    if(actor&&isCurrencyMode(this.S.stakes))p.platinum=getActorFunds(actor,this.S.stakes);
-    // Деньги списываются только в конце раунда, поэтому доставить можно
-    // не больше, чем осталось сверх уже сделанной ставки.
-    const extra=Math.round(Math.min(p.bet,p.platinum-p.bet,this.S.dealerBank-p.bet)*100)/100;
-    if(!(extra>0)){
-      if(game.user.isGM)ui.notifications?.warn(game.i18n.format("POKER.BJ.CantDouble",{name:p.name}));
-      this.push();return;
+  playerStand({ playerIdx }) {
+    const p = this._turnOf(playerIdx); if (!p) return;
+    p.done = true;
+    this.log(LF("BJ.LogStand", { name: p.name, total: bjTotal(p.hand) }));
+    this._advance(playerIdx + 1);
+  }
+
+  playerDouble({ playerIdx }) {
+    const p = this._turnOf(playerIdx); if (!p || p.hand.length !== 2) return;
+    const extra = bjDoubleExtra(this.S, p);
+    if (!extra) return seatNotify(p, "BJ.CantDouble", { name: p.name });
+    p.bet = r2(p.bet + extra);
+    p.done = true;
+    const total = this._takeCard(p);
+    this.log(LF("BJ.LogDouble", { name: p.name, bet: this._f(p.bet), total }));
+    if (total > 21) this.log(LF("BJ.LogBust", { name: p.name }));
+    this._advance(playerIdx + 1);
+  }
+
+  _dealerTurn() {
+    const S = this.S;
+    S.dealer.hidden = false;
+    bus.sound("put_card.mp3");
+    // Добирать незачем, если все перебрали или выиграли с раздачи
+    if (S.players.some(p => !p.sittingOut && !p.natural && bjTotal(p.hand) <= 21))
+      while (bjTotal(S.dealer.hand) < 17) S.dealer.hand.push(S.deck.pop());
+    this.log(LF("BJ.LogDealerTotal", { n: bjTotal(S.dealer.hand) }));
+    this._resolve();
+  }
+
+  _resolve() {
+    const S = this.S, dt = bjTotal(S.dealer.hand), dealerNatural = dt === 21 && S.dealer.hand.length === 2;
+    const nets = [], losers = [], winners = [];
+    for (const p of S.players) {
+      if (p.sittingOut) continue;
+      const pt = bjTotal(p.hand);
+      if (pt > 21)                                            losers.push([p, LF("BJ.BustN", { n: pt })]);
+      else if (p.natural && !dealerNatural)                   winners.push([p, toUnit(p.bet * 1.5, S.stakes)]);
+      else if (dealerNatural && !p.natural)                   losers.push([p, LF("BJ.LoseN", { pt, dt })]);
+      else if (dt > 21 || pt > dt)                            winners.push([p, p.bet]);
+      else if (pt === dt) { p.isPush = true; p.result = LF("BJ.PushN", { n: pt }); this.log(LF("BJ.LogPush", { name: p.name })); }
+      else                                                    losers.push([p, LF("BJ.LoseN", { pt, dt })]);
     }
-    p.bet=Math.round((p.bet+extra)*100)/100;
-    p.hand.push(this.S.deck.pop());
-    window._pokerSound?.("put_card.mp3");
-    const total=handTotal(p.hand);
-    p.stood=true;p.done=true;
-    this.log(game.i18n.format("POKER.BJ.LogDouble",{name:p.name,bet:fmt(p.bet),total}));
-    if(total>21){p.busted=true;p.result=game.i18n.localize("POKER.BJ.ResBust");this.log(game.i18n.format("POKER.BJ.LogBust",{name:p.name}));}
-    await this._advance();
-  }
-
-  async _advance(){
-    const next=this._nextActive(this.S.currentPlayerIdx+1);
-    if(next===-1){await this._dealerTurn();}
-    else{this.S.currentPlayerIdx=next;this.log(game.i18n.format("POKER.BJ.LogTurn",{name:this.S.players[next].name}));this.push();}
-  }
-
-  async _dealerTurn(){
-    this.S.phase="dealer";
-    this.S.dealer.hidden=false;
-    window._pokerSound?.("put_card.mp3");
-    const anyAlive=this.S.players.some(p=>!p.busted);
-    if(anyAlive){
-      while(handTotal(this.S.dealer.hand)<17){
-        this.S.dealer.hand.push(this.S.deck.pop());
-        window._pokerSound?.("put_card.mp3");
-      }
+    // Сначала проигравшие пополняют банк, потом он платит
+    for (const [p, result] of losers) {
+      p.result = result;
+      p.platinum = r2(p.platinum - p.bet);
+      S.dealerBank = r2(S.dealerBank + p.bet);
+      nets.push({ actorId: p.actorId, net: -p.bet });
+      this.log(LF("BJ.LogLose", { name: p.name, n: this._f(p.bet) }));
     }
-    this.log(game.i18n.format("POKER.BJ.LogDealerTotal",{n:handTotal(this.S.dealer.hand)}));
-    await this._resolve();
-  }
-
-  async _resolve(){
-    this.S.phase="result";
-    const dt=handTotal(this.S.dealer.hand);
-    const dealerBust=dt>21;
-    const roundWinners=[];
-
-    for(const p of this.S.players){
-      if(p.sittingOut)continue;
-      const actor=p.actorId?game.actors.get(p.actorId):null;
-      const pt=handTotal(p.hand);
-      if(p.busted){
-        p.result=game.i18n.format("POKER.BJ.BustN",{n:pt});p.isWinner=false;
-        p.sessionLost=(p.sessionLost||0)+p.bet;
-        // Dealer gains
-        this.S.dealerBank=Math.round((this.S.dealerBank+p.bet)*100)/100;
-        if(actor)await deductFunds(actor,p.bet,this.S.stakes);
-        p.platinum=Math.round((p.platinum-p.bet)*100)/100;
-        this.log(game.i18n.format("POKER.BJ.LogLose",{name:p.name,n:fmt(p.bet)}));
-      } else if(p.result==="Blackjack!"&&dt!==21){
-        const win=Math.round(p.bet*1.5*100)/100;
-        const actual=Math.min(win,this.S.dealerBank);
-        p.isWinner=true;p.result=game.i18n.format("POKER.BJ.BJPlus",{n:fmt(actual)});
-        p.sessionWon=(p.sessionWon||0)+actual;
-        this.S.dealerBank=Math.round((this.S.dealerBank-actual)*100)/100;
-        if(actor)await addFunds(actor,actual,this.S.stakes);
-        p.platinum=Math.round((p.platinum+actual)*100)/100;
-        roundWinners.push(p.name);
-        this.log(game.i18n.format("POKER.BJ.LogBJWin",{name:p.name,n:fmt(actual)}));
-      } else if(dealerBust||pt>dt){
-        const actual=Math.min(p.bet,this.S.dealerBank);
-        p.isWinner=true;p.result=game.i18n.format("POKER.BJ.WinPlus",{n:fmt(actual)});
-        p.sessionWon=(p.sessionWon||0)+actual;
-        this.S.dealerBank=Math.round((this.S.dealerBank-actual)*100)/100;
-        if(actor)await addFunds(actor,actual,this.S.stakes);
-        p.platinum=Math.round((p.platinum+actual)*100)/100;
-        roundWinners.push(p.name);
-        this.log(game.i18n.format("POKER.BJ.LogWin",{name:p.name,n:fmt(actual)}));
-      } else if(pt===dt){
-        p.isPush=true;p.result=game.i18n.format("POKER.BJ.PushN",{n:pt});
-        this.log(game.i18n.format("POKER.BJ.LogPush",{name:p.name}));
-      } else {
-        p.result=game.i18n.format("POKER.BJ.LoseN",{pt,dt});
-        p.sessionLost=(p.sessionLost||0)+p.bet;
-        this.S.dealerBank=Math.round((this.S.dealerBank+p.bet)*100)/100;
-        if(actor)await deductFunds(actor,p.bet,this.S.stakes);
-        p.platinum=Math.round((p.platinum-p.bet)*100)/100;
-        this.log(game.i18n.format("POKER.BJ.LogLose",{name:p.name,n:fmt(p.bet)}));
-      }
+    for (const [p, win] of winners) {
+      const paid = Math.min(win, S.dealerBank), n = this._f(paid);
+      p.isWinner = true;
+      p.result = LF(p.natural ? "BJ.BJPlus" : "BJ.WinPlus", { n });
+      p.platinum = r2(p.platinum + paid);
+      S.dealerBank = r2(S.dealerBank - paid);
+      nets.push({ actorId: p.actorId, net: paid });
+      this.log(LF(p.natural ? "BJ.LogBJWin" : "BJ.LogWin", { name: p.name, n }));
     }
-
-    // Round history
-    this.S.roundHistory.unshift({
-      round:this.S.roundNum,
-      dealerTotal:dt,dealerBust,
-      winners:roundWinners.join(", ")||game.i18n.localize("POKER.BJ.DealerWord"),
-      dealerBank:this.S.dealerBank,
-    });
-    if(this.S.roundHistory.length>20)this.S.roundHistory.pop();
-
-    // Check dealer bankruptcy
-    if(this.S.dealerBank<=0){
-      this.log(game.i18n.localize("POKER.BJ.BankEmpty"));
-    }
+    if (S.dealerBank < minBet(S)) this.log(L("BJ.BankEmpty"));
+    S.phase = "result";
     this.push();
+    this._saved = settleFunds(nets, S.stakes);
   }
-
-  resetToSetup(){this.S.phase="setup";this.push();}
 }

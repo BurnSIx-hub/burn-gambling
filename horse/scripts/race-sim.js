@@ -53,7 +53,11 @@
     } else { h.v = 0; h.q += dt; }
     h.s += h.v * dt;
   }
-  /** Полный забег. Возвращает {order, frames: [[s по лошадям]], lanes, events, T} */
+  /**
+   * Полный забег: {order, frames: [[s по лошадям]], lanes, gaits, phases, events, T, ...}.
+   * opts.boost — {номер: множитель скорости}; opts.fast — грубый шаг без записи кадров;
+   * opts.upTo — закончить, когда финишируют столько лошадей (порядок верен только для них).
+   */
   function simulate(horses, seed, opts = {}) {
     const r = rng(seed), n = horses.length;
     const st = horses.map((h, i) => ({
@@ -69,9 +73,10 @@
     let t = 0, leader = -1, finished = 0;
     events.push({ t: 0, k: 'start' });
     const dt = opts.fast ? 0.25 : DT;
+    const upTo = Math.min(n, opts.upTo ?? n), record = !opts.fast && !opts.upTo;
     let tEnd = Infinity;
-    while ((finished < n || t < tEnd) && t < 400) {
-      const keep = !opts.fast && Math.round(t / dt) % 2 === 0;
+    while ((finished < upTo || (record && t < tEnd)) && t < 400) {
+      const keep = record && Math.round(t / dt) % 2 === 0;
       for (const h of st) {
         h.s0 = h.s;
         if (h.done) { runOut(h, t, dt); continue; }
@@ -109,13 +114,13 @@
       for (const h of st) if (!h.done && h.s >= LEN) {
         h.done = true; h.tFin = t + dt * (LEN - h.s0) / Math.max(1e-6, h.s - h.s0); finished++;
         h.place = finished; h.stop = pickStop(h, horses[h.i], finished, n, r2); h.vFin = h.v;
-        if (finished === n && opts.fast) tEnd = t;
       }
       // дорожки: тянутся к бровке, если впереди рядом никого
       const byS = [...st].sort((a, b) => b.s - a.s);
-      byS.forEach((h, rank) => {
+      byS.forEach(h => {
         // занятость дорожки L: кто-то сбоку или чуть впереди в пределах корпуса
-        const busy = L => byS.some(o => o !== h && o.s - h.s > -BL && o.s - h.s < BL + 10 && Math.abs(o.lane - L) < BW);
+        const near = byS.filter(o => o !== h && o.s - h.s > -BL && o.s - h.s < BL + 10);
+        const busy = L => { for (const o of near) if (Math.abs(o.lane - L) < BW) return true; return false; };
         const pref = h.done ? h.stop.lane : h.pref * (1 - Math.min(1, h.s / LEN) * 0.5);
         let want = h.lane, best = Infinity;
         for (let L = 0; L <= LMAX + 1e-9; L += 0.25) {
@@ -127,39 +132,49 @@
         // вбок — только если рядом (в пределах корпуса) никого: сближаться ближе ширины нельзя
         const side = h.done ? 0.8 * Math.min(1, h.v / 10) : 0.8;   // стоящая лошадь вбок не едет
         const nl = h.lane + Math.max(-side, Math.min(side, (h.laneT - h.lane) * 1.2)) * dt;
-        if (!st.some(o => o !== h && Math.abs(o.s - h.s) < BL && Math.abs(o.lane - nl) < BW && Math.abs(o.lane - nl) < Math.abs(o.lane - h.lane))) h.lane = nl;
+        if (!near.some(o => Math.abs(o.s - h.s) < BL && Math.abs(o.lane - nl) < BW && Math.abs(o.lane - nl) < Math.abs(o.lane - h.lane))) h.lane = nl;
       });
       const lead = byS[0].i;
       if (lead !== leader && t > 2 && !byS[0].done) { events.push({ t, k: 'lead', h: lead }); }
       leader = lead;
       if (keep) { frames.push(st.map(h => +h.s.toFixed(2))); laneHist.push(st.map(h => +h.lane.toFixed(2))); gaits.push(st.map(h => h.g)); phases.push(st.map(h => +h.q.toFixed(3))); }
       t += dt;
-      if (!opts.fast && finished === n && tEnd === Infinity && st.every(h => h.g === 4 && h.q > 1.5)) tEnd = t;
+      if (record && finished === n && tEnd === Infinity && st.every(h => h.g === 4 && h.q > 1.5)) tEnd = t;
     }
-    const order = [...st].sort((a, b) => a.tFin - b.tFin || b.s - a.s).map(h => h.i);
+    const order = [...st].sort((a, b) => (b.done - a.done) || a.tFin - b.tFin || b.s - a.s).map(h => h.i);
     const photo = st[order[1]].tFin - st[order[0]].tFin < 0.25;
     events.push({ t: st[order[0]].tFin, k: photo ? 'photo' : 'win', h: order[0] });
     return { order, frames, lanes: laneHist, gaits, phases, stops: st.map(h => h.stop?.kind ?? 'idle'), events, dt: DT * 2, T: Math.max(...st.map(h => h.tFin)), tFin: st.map(h => h.tFin), LEN };
   }
-  /** Вероятности по Монте-Карло → коэффициенты с маржой */
-  function odds(horses, runs = 800, margin = 0.12) {
-    const n = horses.length, win = new Array(n).fill(0), place = new Array(n).fill(0), pair = {};
+  /**
+   * Вероятности по Монте-Карло → коэффициенты с маржой: {win: [], place: [], pair: {'a-b': k}}.
+   * Считает порциями: сотни забегов подряд подвешивали окно мастера на пару секунд.
+   */
+  async function odds(horses, runs = 800, margin = 0.12) {
+    const n = horses.length, win = new Array(n).fill(0), place = new Array(n).fill(0), pairs = {};
+    let slice = performance.now();
     for (let k = 0; k < runs; k++) {
-      const { order } = simulate(horses, 7919 * k + 13, { fast: true });
-      win[order[0]]++; place[order[0]]++; place[order[1]]++;
-      const key = order[0] + '-' + order[1]; pair[key] = (pair[key] || 0) + 1;
+      const { order: [a, b] } = simulate(horses, 7919 * k + 13, { fast: true, upTo: 2 });
+      win[a]++; place[a]++; place[b]++;
+      pairs[`${a}-${b}`] = (pairs[`${a}-${b}`] || 0) + 1;
+      if (performance.now() - slice > 12) { await new Promise(r => setTimeout(r)); slice = performance.now(); }
     }
     const nice = x => { const v = Math.min(60, Math.max(1.05, x)); return v < 2 ? Math.round(v * 20) / 20 : v < 5 ? Math.round(v * 10) / 10 : v < 20 ? Math.round(v * 2) / 2 : Math.round(v); };
-    const o = p => nice((1 - margin) / Math.max(p, 0.004));
-    return {
-      win: win.map(c => o(c / runs)), place: place.map(c => o(c / runs)),
-      pair: (a, b) => o((pair[a + '-' + b] || 0.5) / runs), pWin: win.map(c => c / runs),
-    };
+    const o = c => nice((1 - margin) / Math.max(c / runs, 0.004)), pair = {};
+    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (a !== b) pair[`${a}-${b}`] = o(pairs[`${a}-${b}`] || 0.5);
+    return { win: win.map(o), place: place.map(o), pair };
   }
-  /** Зерно, при котором победит нужная лошадь (мастер назначил победителя) */
-  function seedFor(horses, winner, from) {
-    for (let k = 0; k < 4000; k++) { const s = (from + k * 2654435761) >>> 0; if (simulate(horses, s).order[0] === winner) return s; }
-    return from;
+  /**
+   * Зерно, при котором победит лошадь winner (её назначил мастер). Слабая сама может
+   * не выиграть никогда, поэтому после каждой серии неудач ей добавляется скорость.
+   */
+  function forceWinner(horses, winner, from) {
+    for (let k = 0; k < 3000; k++) {
+      const seed = (from + k * 2654435761) >>> 0, up = Math.floor(k / 40) * 0.01;
+      const boost = up ? { [winner]: 1 + up } : undefined;
+      if (simulate(horses, seed, { boost, upTo: 1 }).order[0] === winner) return { seed, boost };
+    }
+    return { seed: from };
   }
-  root.RaceSim = { simulate, odds, seedFor, LEN, BL, BW };
+  root.RaceSim = { simulate, odds, forceWinner, LEN, BL };
 })(globalThis);

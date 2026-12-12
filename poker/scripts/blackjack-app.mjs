@@ -2,248 +2,101 @@
 // Card Games VTT — scripts/blackjack-app.mjs
 // ============================================================
 
-import { BlackjackGame, bjInitialState, bjTotal, fmt } from "./blackjack-game.mjs";
-import { PokerSettings } from "./poker-settings.mjs";
-import { setDisplayStakes } from "./currency.mjs";
-import { stageHTML, hudHTML, bindHud, fitStage, feltTool, actorImg } from "./table-stage.mjs";
+import { bus, L, LF, esc, gmSeat, parseAmount } from "./bus.mjs";
+import { bjTotal, bjMaxBet, bjDoubleExtra } from "./blackjack-game.mjs";
+import { TableApp } from "./table-app.mjs";
+import { fmt }      from "./currency.mjs";
+import { stageHTML, actorImg } from "./table-stage.mjs";
 
-const MODULE_ID = "poker-table-vtt";
-const esc = s => foundry.utils.escapeHTML(String(s ?? ""));
+export class BlackjackApp extends TableApp {
+  static KIND = "blackjack";
+  static DEFAULT_OPTIONS = { id: "blackjack-app", window: { title: "POKER.Game.Blackjack" } };
 
-// Локализация: ключи POKER.* в lang/ru.json и lang/en.json
-const L  = (k)    => game.i18n.localize(`POKER.${k}`);
-const LF = (k, d) => game.i18n.format(`POKER.${k}`, d);
-
-export class BlackjackApp extends foundry.applications.api.ApplicationV2 {
-  constructor() { super(); this._S = bjInitialState(); this._panel = null; window._bjApp = this; }
-
-  static DEFAULT_OPTIONS = {
-    id: "blackjack-app",
-    window: { title: "POKER.BJ.Title", resizable: true },
-    position: { width: 1920, height: 1080 },
-    classes: ["poker-dialog"],
-  };
-
-  onStateUpdate(state) { this._S = state; setDisplayStakes(state?.stakes); this._draw(); }
-
-  async _renderHTML(_ctx, _opts) {
-    const c = PokerSettings.getFeltColor();
-    const el = document.createElement("div");
-    el.id = "poker-root";
-    el.style.setProperty("--felt-color", c);
-    const font = PokerSettings.getUIFont?.() ?? "Caveat";
-    el.style.setProperty("--cg-font", `'${font}'`);
-    el.style.setProperty("--cg-font-title", `'${font}'`);
-    return el;
-  }
-
-  _replaceHTML(result, content, _opts) {
-    content.replaceChildren(result);
-    this._draw();
-  }
-
-  _root() { return this.element?.querySelector("#poker-root") ?? null; }
-
-  _draw() {
-    const root = this._root(); if (!root) return;
-    const S = this._S;
-    const skin = PokerSettings.getCardSkin();
-
-    if (S.phase==="setup") {
-      root.classList.remove("cg-mode");
-      root.innerHTML = `<div class="wait-screen"><div class="wt">♠ BLACKJACK ♠</div>
-        <div class="ws">${L("BJ.WaitStart")}</div><div class="wait-spin">🃏</div></div>`;
-      return;
-    }
-
-    let myIdx = S.players.findIndex(p=>p.userId===game.user.id);
-    if (myIdx<0 && !game.user.isGM) {
-      const unassigned=S.players.filter(p=>!p.userId);
-      const activeNonGM=game.users.filter(u=>!u.isGM&&u.active);
-      if (unassigned.length===1&&activeNonGM.length===1&&activeNonGM[0].id===game.user.id)
-        myIdx=S.players.findIndex(p=>!p.userId);
-    }
-    const myP   = myIdx>=0 ? S.players[myIdx] : null;
-    const isGM  = game.user.isGM;
-    const curIdx = S.currentPlayerIdx;
-    const isMyTurn = S.phase==="playing" && curIdx===myIdx && myP && !myP.done;
+  _drawTable(root, S) {
+    const isGM = game.user.isGM, myIdx = this._mySeat(S), me = S.players[myIdx];
+    const turn = S.phase === "playing" ? S.currentPlayerIdx : -1;
+    const F = (v) => fmt(v, S.stakes);
 
     // Дилер — в середине стола: его карты, сумма и банк
-    const dealerTotal = S.dealer.hidden ? "?" : bjTotal(S.dealer.hand);
-    const bankLow = S.dealerBank < 20;
-    const dealerCards = S.dealer.hand.map((c,i) =>
-      (i===1 && S.dealer.hidden) ? `<div class="poker-card back skin-${skin}"></div>` : this._card(c)
-    ).join("");
+    const cards = S.dealer.hand.map((c, i) => this._card(c, { hidden: i === 1 && S.dealer.hidden })).join("");
     const center = `<div class="cg-bj-dealer">
-      <div class="hand-cards">${dealerCards || `<div class="cg-center-empty">${L("BJ.Dealer")}</div>`}</div>
-      <div><span class="cg-bj-total">${L("BJ.Dealer")} · ${dealerTotal}</span>
-        <span class="cg-bj-total${bankLow?" bust":""}">${L("P.Bank")} ${fmt(S.dealerBank)}</span></div>
+      <div class="hand-cards">${cards || `<div class="cg-center-empty">${L("BJ.Dealer")}</div>`}</div>
+      <div><span class="cg-bj-total">${L("BJ.Dealer")} · ${S.dealer.hidden ? "?" : bjTotal(S.dealer.hand)}</span>
+        <span class="cg-bj-total${S.dealerBank < 20 ? " bust" : ""}">${L("P.Bank")} ${F(S.dealerBank)}</span></div>
     </div>`;
 
-    const viewer = myIdx>=0 ? myIdx : 0;
-    const seats = S.players.map((p,i) => {
-      const isTurn = S.phase==="playing" && i===curIdx;
-      const isMe = p.userId===game.user.id || i===myIdx;
-      let cls = "bj-seat";
-      if (isTurn) cls+=" active";
-      if (p.busted) cls+=" folded";
-      if (p.isWinner) cls+=" winner";
-      if (isMe) cls+=" is-me";
-      const showCards = isGM || isMe || S.phase==="result" || S.phase==="dealer";
-      const total = bjTotal(p.hand);
-      const tags = [
-        isTurn ? `<span class="cg-tag">${L("Table.Turn")}</span>` : "",
-        p.hand.length && showCards ? `<span class="cg-tag${total>21?" warn":total===21?" good":""}">${total}</span>` : "",
-        !p.userId && isGM ? `<span class="cg-tag dim">NPC</span>` : "",
-      ];
-      const extra = [
-        p.result ? `<div style="color:${p.isWinner?"#bfe3a0":p.isPush?"#f0cf86":"#f0a070"}">${esc(p.result)}</div>` : "",
-        this._seatControls(S, p, i, isTurn, isGM, isMe),
-      ].join("");
+    const seats = S.players.map((p, i) => {
+      const isMe = i === myIdx, isTurn = i === turn, npc = isGM && gmSeat(p), total = bjTotal(p.hand);
+      const show = isGM || isMe || S.phase === "result";
       return {
-        cls, img: actorImg(p.actorId), name: p.name+(isMe?` (${L("Table.You")})`:""),
-        gold: fmt(p.platinum),
-        tags, kind: "poker", extra, bet: p.bet>0 ? fmt(p.bet) : "",
-        hand: p.hand.map(c=>this._card(c, !showCards, skin)),
+        cls: `${isTurn ? " active" : ""}${total > 21 ? " folded" : ""}${p.isWinner ? " winner" : ""}${isMe ? " is-me" : ""}`,
+        img: actorImg(p.actorId), name: p.name + (isMe ? ` (${L("Table.You")})` : ""), gold: F(p.platinum), kind: "poker",
+        tags: [
+          isTurn ? `<span class="cg-tag">${L("Table.Turn")}</span>` : "",
+          p.hand.length && show ? `<span class="cg-tag${total > 21 ? " warn" : total === 21 ? " good" : ""}">${total}</span>` : "",
+          npc ? `<span class="cg-tag dim">NPC</span>` : "",
+        ],
+        extra: (p.result ? `<div style="color:${p.isWinner ? "#bfe3a0" : p.isPush ? "#f0cf86" : "#f0a070"}">${esc(p.result)}</div>` : "")
+          + this._seatControls(S, p, i, { isTurn, npc, isMe, F }),
+        bet: p.bet > 0 ? F(p.bet) : "",
+        hand: p.hand.map(c => this._card(c, { hidden: !show })),
       };
     });
 
-    const stage = stageHTML({ seats, viewer, center, maxHand: 3 });
-    const hud = hudHTML({
-      title: "Blackjack", info: "", last: esc(S.log?.[0] ?? ""),
-      panels: {
-        log:   { icon:"fa-solid fa-scroll", title:L("Table.Log"), html:S.log.slice(0,40).map(l=>`<div>${esc(l)}</div>`).join("") },
-        rules: { icon:"fa-solid fa-book",   title:L("BJ.Rules"),  html:this._sidebar() },
-      },
-      open: this._panel, tools: feltTool(),
-      actions: this._controls(S, myP, myIdx, isMyTurn, isGM),
+    this._paint(root, stageHTML({ seats, viewer: Math.max(0, myIdx), center, maxHand: 3 }), {
+      title: L("Game.Blackjack"), last: esc(S.log[0]),
+      panels: { log: this._logPanel(S), rules: { icon: "fa-solid fa-book", title: L("BJ.Rules"), html: this._rules() } },
+      actions: this._actions(S, me, turn === myIdx, isGM, F),
     });
-    root.classList.add("cg-mode");
-    root.innerHTML = stage + hud;
-    fitStage(root);
-    bindHud(root, this._panel, (k)=>{ this._panel=k; this._draw(); });
-    this._bind(root, S, myIdx, isMyTurn);
+    this._bind(root);
   }
 
-  _card(card, hidden=false, skin="classic") {
-    if (hidden || !card || card.hidden) return `<div class="poker-card back skin-${skin}"></div>`;
-    const red = card.suit==="♥"||card.suit==="♦";
-    return `<div class="poker-card ${red?"red":"black"}">
-      <div class="p-rank">${card.rank}</div><div class="p-suit">${card.suit}</div>
+  _seatControls(S, p, i, { isTurn, npc, isMe, F }) {
+    if (S.phase === "betting" && !p.bet && !p.sittingOut && (isMe || npc)) return `<div class="npc-controls">
+      <input type="text" class="bj-bet-inp" data-keep="bet-${i}" placeholder="${LF("BJ.BetUpTo", { n: F(Math.min(p.platinum, bjMaxBet(S))) })}">
+      <button class="bj-bet-btn sm g" data-idx="${i}">${L("BJ.PlaceBetBtn")}</button>
     </div>`;
-  }
-
-  _seatControls(S, p, i, isTurn, isGM, isMe) {
-    // Betting phase
-    if (S.phase==="betting" && p.bet===0 && !p.sittingOut) {
-      if (isMe || (isGM && !p.userId)) {
-        return `<div class="npc-controls">
-          <input type="text" class="bj-bet-inp" data-idx="${i}" placeholder="${L("BJ.BetBtn")}">
-          <button class="bj-bet-btn sm g" data-idx="${i}">${L("BJ.PlaceBetBtn")}</button>
-        </div>`;
-      }
-    }
-    // Playing phase — NPC controls for GM
-    if (isTurn && isGM && !p.userId && !p.done) {
-      return `<div class="npc-controls">
-        <button class="npc-act sm g" data-idx="${i}" data-act="hit">${L("BJ.NpcHit")}</button>
-        <button class="npc-act sm" data-idx="${i}" data-act="stand">${L("BJ.NpcStand")}</button>
-        ${p.hand.length===2?`<button class="npc-act sm o" data-idx="${i}" data-act="double">×2</button>`:""}
-      </div>`;
-    }
+    if (isTurn && npc) return `<div class="npc-controls">
+      <button class="bj-act sm g" data-idx="${i}" data-act="playerHit">${L("BJ.NpcHit")}</button>
+      <button class="bj-act sm" data-idx="${i}" data-act="playerStand">${L("BJ.NpcStand")}</button>
+      ${p.hand.length === 2 && bjDoubleExtra(S, p) ? `<button class="bj-act sm o" data-idx="${i}" data-act="playerDouble">×2</button>` : ""}
+    </div>`;
     return "";
   }
 
-  _controls(S, myP, myIdx, isMyTurn, isGM) {
-    let h="";
-    if (S.phase==="result") {
-      if (isGM) h=`<div class="btn-row">
-        <button id="bj-newround" class="g">${L("BJ.NewRound")}</button>
-        <button id="bj-newgame">${L("BJ.ChangeGame")}</button>
-      </div>`;
-      else h=`<div class="hint" style="padding:8px">${L("BJ.WaitingGM")}</div>`;
-    } else if (S.phase==="playing" && isMyTurn && myP && !myP.done) {
-      const t = bjTotal(myP.hand);
-      h=`<div id="turn-bar">${L("BJ.YourTurn")} <strong style="color:${t>21?"#ff6060":t===21?"#80ff80":"#f0c040"}">${t}</strong></div>
+  _actions(S, me, myTurn, isGM, F) {
+    if (S.phase === "result") return !isGM ? this._waiting() : `<div class="btn-row">
+      <button id="bj-newround" class="g">${L("BJ.NewRound")}</button>
+      <button id="bj-lobby">${L("BJ.ChangeGame")}</button></div>`;
+    if (S.phase === "betting") return `<div class="hint">${me?.bet ? LF("BJ.BetAccepted", { n: F(me.bet) }) : L("BJ.PlaceBet")}</div>`;
+    if (!me || !myTurn) return this._turnHint("BJ.TurnOf", S.players[S.currentPlayerIdx]);
+    const i = S.currentPlayerIdx;
+    return `<div id="turn-bar">${L("BJ.YourTurn")} <strong style="color:#f0c040">${bjTotal(me.hand)}</strong></div>
       <div class="btn-row">
-        <button id="bj-hit" class="g">${L("BJ.Hit")}</button>
-        <button id="bj-stand" class="r">${L("BJ.Stand")}</button>
-        ${myP.hand.length===2?`<button id="bj-double" class="o">${L("BJ.Double")}</button>`:""}
+        <button class="bj-act g" data-idx="${i}" data-act="playerHit">${L("BJ.Hit")}</button>
+        <button class="bj-act r" data-idx="${i}" data-act="playerStand">${L("BJ.Stand")}</button>
+        ${me.hand.length === 2 && bjDoubleExtra(S, me) ? `<button class="bj-act o" data-idx="${i}" data-act="playerDouble">${L("BJ.Double")}</button>` : ""}
       </div>`;
-    } else if (S.phase==="playing") {
-      const cur = S.players[S.currentPlayerIdx];
-      h=`<div class="hint" style="padding:8px">${LF("BJ.TurnOf",{name:esc(cur?.name??"...")})}</div>`;
-    } else if (S.phase==="betting") {
-      const myBet = myP?.bet??0;
-      if (myBet===0) h=`<div class="hint" style="padding:8px">${L("BJ.PlaceBet")}</div>`;
-      else h=`<div class="hint" style="padding:8px">${LF("BJ.BetAccepted",{n:fmt(myBet)})}</div>`;
-    } else if (S.phase==="dealer") {
-      h=`<div class="hint" style="padding:8px">${L("BJ.DealerOpens")}</div>`;
-    }
-    return h;
   }
 
-  _sidebar() {
-    return `<div id="combo-guide">
-      <div class="combo-item"><div class="combo-rank">21</div><div><div class="combo-name">${L("BJ.ResBlackjack")}</div><div class="combo-desc">${L("BJ.RuleBJDesc")}</div></div></div>
-      <div class="combo-item"><div class="combo-rank">W</div><div><div class="combo-name">${L("BJ.ResWin")}</div><div class="combo-desc">${L("BJ.RuleWinDesc")}</div></div></div>
-      <div class="combo-item"><div class="combo-rank">=</div><div><div class="combo-name">${L("BJ.ResPush")}</div><div class="combo-desc">${L("BJ.RulePushDesc")}</div></div></div>
-      <div class="combo-item"><div class="combo-rank">💥</div><div><div class="combo-name">${L("BJ.ResBust")}</div><div class="combo-desc">${L("BJ.RuleBustDesc")}</div></div></div>
-      <div class="combo-item"><div class="combo-rank">17</div><div><div class="combo-name">${L("BJ.ResDealer")}</div><div class="combo-desc">${L("BJ.RuleDealerDesc")}</div></div></div>
-      <div class="combo-item"><div class="combo-rank">×2</div><div><div class="combo-name">${L("BJ.ResDouble")}</div><div class="combo-desc">${L("BJ.RuleDoubleDesc")}</div></div></div>
-    </div>`;
+  _rules() {
+    return `<div id="combo-guide">${[["21", "ResBlackjack", "RuleBJDesc"], ["W", "ResWin", "RuleWinDesc"], ["=", "ResPush", "RulePushDesc"],
+      ["💥", "ResBust", "RuleBustDesc"], ["17", "ResDealer", "RuleDealerDesc"], ["×2", "ResDouble", "RuleDoubleDesc"]]
+      .map(([r, n, d]) => this._rule(r, L(`BJ.${n}`), L(`BJ.${d}`))).join("")}</div>`;
   }
 
-  _bind(root, S, myIdx, isMyTurn) {
-    const isGM = game.user.isGM;
-    const g = window._bjGame;
-
-    const send = (action, data) => {
-      if (isGM && g) {
-        if      (action==="BJ_REQ_HIT")    g.playerHit(data);
-        else if (action==="BJ_REQ_STAND")  g.playerStand(data);
-        else if (action==="BJ_REQ_DOUBLE") g.playerDouble(data);
-      } else { window._pokerEmit?.(action, data); }
-    };
-
-    // Betting buttons
-    root.querySelectorAll(".bj-bet-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const idx = parseInt(btn.dataset.idx);
-        const inp = root.querySelector(`.bj-bet-inp[data-idx="${idx}"]`);
-        const v   = parseFloat(inp?.value?.trim());
-        if (isNaN(v)||v<=0) { ui.notifications.warn(L("BJ.EnterBet")); return; }
-        if (isGM&&g) g.placeBet({ playerIdx:idx, amount:v });
-        else window._pokerEmit?.("BJ_REQ_BET", { playerIdx:idx, amount:v });
-      });
+  _bind(root) {
+    this._on(root, ".bj-bet-btn", "placeBet", btn => {
+      const amount = parseAmount(btn.previousElementSibling.value);
+      if (amount > 0) return { playerIdx: Number(btn.dataset.idx), amount };
+      ui.notifications.warn(L("BJ.EnterBet"));
+      return null;
     });
-    root.querySelectorAll(".bj-bet-inp").forEach(inp => {
-      inp.addEventListener("keydown", e => { if(e.key==="Enter") inp.nextElementSibling?.click(); });
-    });
-
-    // Player controls
-    if (isMyTurn) {
-      root.querySelector("#bj-hit")   ?.addEventListener("click", ()=>send("BJ_REQ_HIT",    {playerIdx:myIdx}));
-      root.querySelector("#bj-stand") ?.addEventListener("click", ()=>send("BJ_REQ_STAND",  {playerIdx:myIdx}));
-      root.querySelector("#bj-double")?.addEventListener("click", ()=>send("BJ_REQ_DOUBLE", {playerIdx:myIdx}));
-    }
-
-    // NPC controls
-    if (isGM&&g) {
-      root.querySelectorAll(".npc-act").forEach(btn => {
-        btn.addEventListener("click", ()=>{
-          const idx=parseInt(btn.dataset.idx), act=btn.dataset.act;
-          if(act==="hit")    g.playerHit({playerIdx:idx});
-          else if(act==="stand")  g.playerStand({playerIdx:idx});
-          else if(act==="double") g.playerDouble({playerIdx:idx});
-        });
-      });
-      root.querySelector("#bj-newround")?.addEventListener("click", ()=>{
-        window._pokerEmit?.("BJ_REQ_NEWROUND",{}); g.newRound();
-      });
-      root.querySelector("#bj-newgame")?.addEventListener("click", ()=>{
-        window._pokerEmit?.("OPEN_LOBBY",{}); window._openLobby?.();
-      });
-    }
+    root.querySelectorAll(".bj-bet-inp").forEach(inp =>
+      inp.addEventListener("keydown", e => { if (e.key === "Enter") inp.nextElementSibling.click(); }));
+    root.querySelectorAll(".bj-act").forEach(btn =>
+      btn.addEventListener("click", () => this._request(btn.dataset.act, { playerIdx: Number(btn.dataset.idx) })));
+    this._on(root, "#bj-newround", "newRound");
+    root.querySelector("#bj-lobby")?.addEventListener("click", () => bus.openLobbyForAll());
   }
 }

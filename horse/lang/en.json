@@ -1,6 +1,5 @@
 {
   "HORSERACING.WindowTitle": "Horse Racing",
-  "HORSERACING.ToolbarButton": "Horse Racing",
   "HORSERACING.HorseN": "Horse {n}",
   "HORSERACING.Default.Names": "Thunder|Ash|Honeycomb|Baron|North Wind|Swallow|Witch's Tail|Black Prince",
 
@@ -83,6 +82,7 @@
   "HORSERACING.Give.Confirm": "Give",
   "HORSERACING.Give.Cancel": "Cancel",
 
+  "HORSERACING.Notif.NoGM": "No GM is connected to take the bet",
   "HORSERACING.Notif.NotEnough": "Not enough funds!",
   "HORSERACING.Notif.BetAccepted": "Bet accepted!",
   "HORSERACING.Notif.Odds": "Computing the odds…",

@@ -6,14 +6,17 @@
 // Сцена рисуется в своих координатах 1344×896 и масштабируется под окно.
 // ============================================================
 
+import { MODULE_ID, esc } from "./bus.mjs";
+
 const A = "modules/burn-gambling/poker/assets/table";
-export const W = 1344, H = 896;
+const W = 1344, H = 896;
 const CX = W / 2, CY = H / 2, K = 280, ROUT = .98 * K, RFELT = .82 * K;
 const ZX = CX, ZY = CY + 38, RX = 84, RY = 26;            // овал банка под общими картами
 
 const P = (th, d) => [CX + d * Math.cos(th * Math.PI / 180), CY + d * Math.sin(th * Math.PI / 180)];
 const px = (v) => `${Math.round(v * 10) / 10}px`;
-const esc = (s) => foundry.utils.escapeHTML(String(s ?? ""));
+// Кавычка или скобка в имени файла рвала бы url('…')
+const cssUrl = (s) => esc(String(s).replace(/['()\\]/g, (c) => "%" + c.charCodeAt(0).toString(16)));
 
 // декор у мест: [картинка, ширина, свой поворот]; высота = ширина × ASPECT
 const DECO = [["mug", 60, 20], ["pouch", 62, -30], ["chalice", 36, 0], ["candle", 74, 35], ["bottle", 36, 0], ["dagger", 34, 60]];
@@ -24,8 +27,7 @@ const CARD = { poker: { s: [44, 61], b: [76, 105] }, uno: { s: [44, 65], b: [72,
 const SPAN = { s: 132, b: 380 };                          // наибольшая ширина веера
 
 export function feltKey() {
-  try { return game.settings.get("poker-table-vtt", "tableFelt") === "bordo" ? "bordo" : "green"; }
-  catch { return "green"; }
+  return game.settings.get(MODULE_ID, "tableFelt") === "bordo" ? "bordo" : "green";
 }
 
 // раскладка мест: зритель всегда внизу
@@ -91,7 +93,7 @@ export function stageHTML({ seats, viewer = 0, center = "", pot = null, potLabel
     }
     const bo = (fMax.half + fMax.cw / 2) + 20; box(fMax.x + fMax.ux * bo, fMax.y + fMax.uy * bo, 22, 12, 10);
 
-    const face = s.img ? `<div class="cg-face" style="background-image:url('${esc(s.img)}')"></div>` : `<div class="cg-face cg-noface"><i class="fa-solid fa-user"></i></div>`;
+    const face = s.img ? `<div class="cg-face" style="background-image:url('${cssUrl(s.img)}')"></div>` : `<div class="cg-face cg-noface"><i class="fa-solid fa-user"></i></div>`;
     const tags = (s.tags ?? []).filter(Boolean).join("");
     // доп. блок (статус, кнопки NPC): у своего места — справа от портрета, у чужих — снаружи стола
     const ux = Math.cos(th * Math.PI / 180), uy = Math.sin(th * Math.PI / 180);
@@ -192,7 +194,7 @@ export class PotCoins {
       { transform: `translate(${px(sx - 11)},${px(sy - 11)}) scale(1.1) rotate(0deg)`, opacity: 0 },
       { transform: `translate(${px(mx - 11)},${px(my - 11)}) scale(1.7) rotate(${tr / 2}deg)`, opacity: 1, offset: .45 },
       { transform: `translate(${px(tx - 11)},${px(ty - 11)}) scale(1) rotate(${tr}deg)`, opacity: 1 },
-    ], { duration: 620, delay: j * 70, easing: "cubic-bezier(.35,.55,.45,1)", fill: "both" });
+    ], { duration: 620, delay: j * 70, easing: "cubic-bezier(.35,.55,.45,1)", fill: "backwards" });
   }
   _plus(layer, x, y, v) {
     const e = document.createElement("div"); e.className = "cg-plus"; e.textContent = `+${v}`;
@@ -204,13 +206,14 @@ export class PotCoins {
 
 // ── Масштаб сцены под окно ──────────────────────────────────────────────────
 export function fitStage(root) {
-  if (!root || root._cgFit) return;
+  if (root._cgFit) return;
   const upd = () => {
     const r = root.getBoundingClientRect(); if (!r.width || !r.height) return;
     root.style.setProperty("--cg-scale", Math.min(r.width / W, r.height / H).toFixed(4));
   };
   root._cgFit = new ResizeObserver(upd); root._cgFit.observe(root); upd();
 }
+export function unfitStage(root) { root?._cgFit?.disconnect(); }
 
 // ── Интерфейс поверх сцены: плашка, панели, инструменты, действия ────────────
 /**
@@ -239,7 +242,7 @@ export function bindHud(root, current, onPanel) {
   }));
   root.querySelector("#cg-felt")?.addEventListener("click", async () => {
     if (!game.user.isGM) return;
-    await game.settings.set("poker-table-vtt", "tableFelt", feltKey() === "bordo" ? "green" : "bordo");
+    await game.settings.set(MODULE_ID, "tableFelt", feltKey() === "bordo" ? "green" : "bordo");
   });
 }
 

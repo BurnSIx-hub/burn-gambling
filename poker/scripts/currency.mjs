@@ -3,74 +3,70 @@
 // Stakes engine: toy chips (default) or character-sheet currency.
 // Shared by poker & blackjack. Settings are captured into game
 // state at startGame, so changing them never affects a running game.
+// Лист персонажа меняется один раз, в конце кона: прерванный кон
+// (ГМ перезагрузился, начали другую игру) никому ничего не стоит.
 // ============================================================
 
-const MODULE_ID = "poker-table-vtt";
+import { MODULE_ID, L, r2 } from "./bus.mjs";
 
 export const CURRENCY_KEYS = ["cp", "sp", "ep", "gp", "pp"];
 
 // Current stakes config from world settings (GM-controlled)
 export function getStakesConfig() {
-  let mode = "none", key = "gp", stack = 1000;
-  try {
-    mode  = game.settings.get(MODULE_ID, "stakesMode")     || "none";
-    key   = game.settings.get(MODULE_ID, "stakesCurrency") || "gp";
-    stack = Number(game.settings.get(MODULE_ID, "chipStack"));
-  } catch (e) { /* settings not registered yet */ }
-  if (mode !== "currency") mode = "none";
+  const mode = game.settings.get(MODULE_ID, "stakesMode") === "currency" ? "currency" : "none";
+  let key    = game.settings.get(MODULE_ID, "stakesCurrency");
+  let stack  = Number(game.settings.get(MODULE_ID, "chipStack"));
   if (!CURRENCY_KEYS.includes(key)) key = "gp";
-  if (!stack || isNaN(stack) || stack < 1) stack = 1000;
+  if (!(stack >= 1)) stack = 1000;
   return { mode, key, stack: Math.round(stack) };
 }
 
-export function isCurrencyMode(stakes) {
-  return stakes?.mode === "currency";
+export const isCurrencyMode = (stakes) => stakes?.mode === "currency";
+
+/** Сумма в валюте своего стола. */
+export function fmt(v, stakes) {
+  const n = Number.isFinite(v) ? v : 0;
+  return isCurrencyMode(stakes) ? `${n} ${L(`Cur.${stakes.key}`)}` : `${n}🪙`;
 }
 
-// ── Display ───────────────────────────────────────────────────
-// fmt() follows the stakes of the table being shown. Apps call
-// setDisplayStakes(state.stakes) on every state update, so each
-// client formats with the table's actual currency.
-let _display = { mode: "none", key: "gp" };
+/** Монеты с листа не дробятся (dnd5e отбрасывает дробную часть), фишки — до сотых. */
+export const toUnit = (v, stakes) =>
+  isCurrencyMode(stakes) ? Math.floor(v + 1e-9) : Math.floor(v * 100 + 1e-6) / 100;
 
-export function setDisplayStakes(stakes) {
-  if (stakes?.mode) _display = { mode: stakes.mode, key: stakes.key || "gp" };
-}
-
-export function fmt(v) {
-  const n = (v === null || v === undefined || isNaN(v)) ? 0 : v;
-  if (_display.mode === "currency") {
-    return `${n} ${game.i18n.localize(`POKER.Cur.${_display.key}`)}`;
+/** Делит сумму на n долей целыми фишками; остаток уходит первым по одной. */
+export function splitAmount(amount, n) {
+  const base = Math.floor(amount / n);
+  const parts = Array(n).fill(base);
+  let rest = r2(amount - base * n);
+  for (let i = 0; rest > 0; i++) {
+    const d = Math.min(1, rest);
+    parts[i] = r2(parts[i] + d);
+    rest = r2(rest - d);
   }
-  return `${n}🪙`;
+  return parts;
 }
 
 // ── Actor funds (currency mode only; chips never touch the sheet) ──
 export function getActorFunds(actor, stakes) {
-  if (!actor || !isCurrencyMode(stakes)) return 0;
-  const cur = actor.system?.currency;
-  if (!cur) return 0;
-  const v = parseFloat(cur[stakes.key] ?? 0);
-  return isNaN(v) ? 0 : Math.round(v * 100) / 100;
-}
-
-export async function deductFunds(actor, amount, stakes) {
-  if (!actor || !game.user.isGM || !isCurrencyMode(stakes)) return;
-  const cur = actor.system?.currency;
-  if (!cur) return;
-  const val = parseFloat(cur[stakes.key] ?? 0) || 0;
-  await actor.update({ [`system.currency.${stakes.key}`]: Math.max(0, Math.round((val - amount) * 100) / 100) });
-}
-
-export async function addFunds(actor, amount, stakes) {
-  if (!actor || !game.user.isGM || !isCurrencyMode(stakes)) return;
-  const cur = actor.system?.currency;
-  if (!cur) return;
-  const val = parseFloat(cur[stakes.key] ?? 0) || 0;
-  await actor.update({ [`system.currency.${stakes.key}`]: Math.round((val + amount) * 100) / 100 });
+  const v = Number(actor?.system?.currency?.[stakes.key]);
+  return v > 0 ? toUnit(v, stakes) : 0;
 }
 
 // Starting funds for a seat: chip stack, or what the sheet holds
-export function startingFunds(actor, stakes) {
-  return isCurrencyMode(stakes) ? getActorFunds(actor, stakes) : stakes.stack;
+export const startingFunds = (actor, stakes) =>
+  isCurrencyMode(stakes) ? getActorFunds(actor, stakes) : stakes.stack;
+
+/** Итоги кона — на листы. nets: [{ actorId, net }]. */
+export async function settleFunds(nets, stakes) {
+  if (!isCurrencyMode(stakes)) return;
+  for (const { actorId, net } of nets) {
+    const actor = net && actorId ? game.actors.get(actorId) : null;
+    const cur = actor?.system?.currency;
+    if (!cur) continue;
+    try {
+      await actor.update({ [`system.currency.${stakes.key}`]: Math.max(0, r2((Number(cur[stakes.key]) || 0) + net)) });
+    } catch (e) {
+      console.error(`burn-gambling | ${actor.name}: не удалось записать ${net} ${stakes.key}`, e);
+    }
+  }
 }

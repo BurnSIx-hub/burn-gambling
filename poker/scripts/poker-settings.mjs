@@ -2,79 +2,29 @@
 // Poker Table VTT — scripts/poker-settings.mjs
 // ============================================================
 
+import { MODULE_ID, bus, L } from "./bus.mjs";
 import { getStakesConfig, CURRENCY_KEYS } from "./currency.mjs";
 import { UNO_RULE_IDS, getUnoRules }      from "./uno-game.mjs";
 
-const MODULE_ID = "poker-table-vtt";
-
-// Локализация: ключи POKER.* в lang/ru.json и lang/en.json
-const L = (k) => game.i18n.localize(`POKER.${k}`);
-
-export const CARD_SKINS = [
-  // ── CSS-only skins ─────────────────────────────────────────
-  { id:"classic",   label:"Классика",   desc:"Фиолетовый",  image:false },
-  { id:"tavern",    label:"Таверна",    desc:"Коричневый",  image:false },
-  { id:"ocean",     label:"Океан",      desc:"Синий",       image:false },
-  { id:"forest",    label:"Лес",        desc:"Зелёный",     image:false },
-  { id:"gold",      label:"Золото",     desc:"Золотой",     image:false },
-  { id:"obsidian",  label:"Обсидиан",   desc:"Тёмный",      image:false },
-  // ── Image skins ────────────────────────────────────────────
-  { id:"mucha",        label:"Муча",        desc:"Лесной узор",    image:true, file:"card-back-mucha.jpg" },
-  { id:"elegant",      label:"Элегант",     desc:"Чёрное золото",  image:true, file:"back-elegant.jpg" },
-  { id:"tarot",        label:"Таро",        desc:"Мистика",        image:true, file:"back-tarot.jpg" },
-  { id:"angel",        label:"Ангел",       desc:"Барокко",        image:true, file:"back-angel.jpg" },
-  { id:"justice",      label:"Правосудие",  desc:"Богиня",         image:true, file:"back-justice.jpg" },
-  { id:"edem",         label:"Эдем",        desc:"Космос",         image:true, file:"back-edem.jpg" },
-  { id:"godwar",       label:"Война богов", desc:"Ангелы",         image:true, file:"back-godwar.jpg" },
-  { id:"angelsky",     label:"Ангел неба",  desc:"Луна",           image:true, file:"back-angel-sky.jpg" },
-  { id:"marlboro",     label:"Marlboro",    desc:"Стиль",          image:true, file:"back-marlboro.jpg" },
-  { id:"angelred",     label:"Красный ангел",desc:"Апокалипсис",   image:true, file:"back-angel-red.jpg" },
-  { id:"galaxy",       label:"Галактика",   desc:"Космос",         image:true, file:"back-galaxy.jpg" },
-  { id:"japan",        label:"Япония",      desc:"Фудзи",          image:true, file:"back-japan.jpg" },
-  { id:"darksouls",    label:"Dark Souls",  desc:"Мрак",           image:true, file:"back-darksouls.jpg" },
-  { id:"blackhole",    label:"Чёрная дыра", desc:"Огонь",          image:true, file:"back-blackhole.jpg" },
-  { id:"universe",     label:"Вселенная",   desc:"Астрология",     image:true, file:"back-universe.jpg" },
-  { id:"catvangogh",   label:"Кот Ван Гог", desc:"Арт",            image:true, file:"back-cat-vangogh.jpg" },
-  { id:"vangogh",      label:"Ван Гог",     desc:"Звёздная ночь",  image:true, file:"back-vangogh.jpg" },
-  { id:"starnight",    label:"Звёздная ночь",desc:"Луна",          image:true, file:"back-starnight.jpg" },
-  { id:"star",         label:"Звезда",      desc:"Золото",         image:true, file:"back-star.jpg" },
+// Рубашки: картинка и цвет — в poker.css (.skin-*), названия — POKER.Skin.* и POKER.SkinDesc.*
+const CARD_SKINS = [
+  "classic", "tavern", "ocean", "forest", "gold", "obsidian",
+  "mucha", "elegant", "tarot", "angel", "justice", "edem", "godwar", "angelsky", "marlboro", "angelred",
+  "galaxy", "japan", "darksouls", "blackhole", "universe", "catvangogh", "vangogh", "starnight", "star",
 ];
+const FONTS = ["Caveat", "Alegreya", "Pacifico"];
 
-export const FELT_PRESETS = [
-  { color:"#1a5c2a", label:"Изумруд"  },
-  { color:"#1a3a5c", label:"Сапфир"   },
-  { color:"#5c1a1a", label:"Гранат"   },
-  { color:"#3a1a5c", label:"Аметист"  },
-  { color:"#5c4a1a", label:"Янтарь"   },
-  { color:"#2a2a2a", label:"Антрацит" },
-  { color:"#1a5c50", label:"Бирюза"   },
-  { color:"#4a3a1a", label:"Дуб"      },
-];
+// Рубашка и сукно меняются сразу, не дожидаясь чужого хода
+const redrawTables = () => {
+  for (const app of Object.values(bus.apps)) if (app.rendered && app.table.phase !== "setup") app.draw();
+};
 
 export class PokerSettings {
   static register() {
-    game.settings.register(MODULE_ID, "uiFont", {
-      name: "POKER.Settings.UIFont", hint: "POKER.Settings.UIFontHint",
-      scope: "client", config: false, type: String, default: "Caveat",
-    });
-    game.settings.register(MODULE_ID, "cardSkin", {
-      name: "POKER.Settings.CardSkin",
-      hint: "POKER.Settings.CardSkinHint",
-      scope:"client", config:false, type:String, default:"classic",
-    });
-    game.settings.register(MODULE_ID, "feltColor", {
-      name: "POKER.Settings.TableColor",
-      hint: "POKER.Settings.TableColorHint",
-      scope:"world", config:false, type:String, default:"#1a5c2a",
-    });
+    game.settings.register(MODULE_ID, "uiFont", { scope: "client", config: false, type: String, default: "Caveat" });
+    game.settings.register(MODULE_ID, "cardSkin", { scope: "client", config: false, type: String, default: "classic", onChange: redrawTables });
     // Сукно круглого стола: зелёное или бордо (видят все, меняет ГМ)
-    game.settings.register(MODULE_ID, "tableFelt", {
-      scope:"world", config:false, type:String, default:"green",
-      onChange: () => {
-        for (const a of [window._pokerApp, window._bjApp, window._durakApp, window._unoApp])
-          if (a?.rendered) (a._rerender ?? a._draw)?.call(a);
-      },
-    });
+    game.settings.register(MODULE_ID, "tableFelt", { scope: "world", config: false, type: String, default: "green", onChange: redrawTables });
     // ── Stakes (poker & blackjack): toy chips by default ──────
     game.settings.register(MODULE_ID, "stakesMode", {
       scope:"world", config:false, type:String, default:"none",
@@ -96,21 +46,13 @@ export class PokerSettings {
     });
   }
 
-  static getCardSkin()  { return game.settings.get(MODULE_ID,"cardSkin")  || "classic"; }
-  static getUIFont()    { return game.settings.get(MODULE_ID,"uiFont")     || "Caveat"; }
-  static async setUIFont(font) { await game.settings.set(MODULE_ID,"uiFont", font); }
-  static getFeltColor() { return game.settings.get(MODULE_ID,"feltColor") || "#1a5c2a"; }
-  static async setCardSkin(skin)   { await game.settings.set(MODULE_ID,"cardSkin",skin); }
-  static async setFeltColor(color) {
-    await game.settings.set(MODULE_ID,"feltColor",color);
-    window._pokerEmit?.("SETTINGS_FELT_COLOR",{color});
-  }
-
-  // Returns CSS background-image value for a skin
-  static skinBgStyle(skinId) {
-    const s = CARD_SKINS.find(x=>x.id===skinId);
-    if (!s?.image) return "";
-    return `url('modules/burn-gambling/poker/assets/${s.file}')`;
+  // Незнакомое значение (рубашку убрали из набора) — обычная рубашка и обычный шрифт
+  static getCardSkin() { const v = game.settings.get(MODULE_ID, "cardSkin"); return CARD_SKINS.includes(v) ? v : CARD_SKINS[0]; }
+  static getUIFont()   { const v = game.settings.get(MODULE_ID, "uiFont");   return FONTS.includes(v) ? v : FONTS[0]; }
+  static applyFont(root) {
+    const font = `'${PokerSettings.getUIFont()}'`;
+    root.style.setProperty("--cg-font", font);
+    root.style.setProperty("--cg-font-title", font);
   }
 }
 
@@ -123,34 +65,17 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
     classes: ["poker-dialog", "poker-settings-app"],
   };
 
-  async _renderHTML(_ctx, _opts) {
+  async _renderHTML() {
     const el = document.createElement("div");
     el.className = "pset-frame";
-    el.innerHTML = this._buildHTML(this.getData());
+    el.innerHTML = this._buildHTML();
     return el;
   }
-
-  _replaceHTML(result, content, _opts) {
-    content.replaceChildren(result);
-    this._onRender({}, {});
-  }
-
-  getData() {
-    return {
-      // Названия скинов/цветов локализуются на рендере (ключи POKER.Skin.* / POKER.Felt.*)
-      skins:       CARD_SKINS.map(s => ({ ...s, label: L(`Skin.${s.id}`), desc: L(`SkinDesc.${s.id}`) })),
-      feltPresets: FELT_PRESETS.map((p, i) => ({ ...p, label: L(`Felt.${i}`) })),
-      currentSkin: PokerSettings.getCardSkin(),
-      feltColor:   PokerSettings.getFeltColor(),
-      currentFont: PokerSettings.getUIFont(),
-      isGM:        game.user.isGM,
-      stakes:      getStakesConfig(),
-      unoRules:    getUnoRules(),
-    };
-  }
+  _replaceHTML(result, content) { content.replaceChildren(result); }
 
   // GM-only: stakes mode + UNO house rules
-  _buildGMHTML({ stakes, unoRules }) {
+  _buildGMHTML() {
+    const stakes = getStakesConfig(), unoRules = getUnoRules();
     const curOpts = CURRENCY_KEYS.map(k =>
       `<option value="${k}" ${stakes.key===k?"selected":""}>${L(`CurName.${k}`)} (${L(`Cur.${k}`)})</option>`
     ).join("");
@@ -197,17 +122,13 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
       </div>`;
   }
 
-
-  _buildHTML({ skins, feltPresets, currentSkin, feltColor, currentFont, isGM, stakes, unoRules }) {
-    const skinBtns = skins.map(s => {
-      const bg = s.image
-        ? `style="background-image:${PokerSettings.skinBgStyle(s.id)};background-size:cover;background-position:center;"`
-        : "";
-      return `<div class="skin-opt${s.id===currentSkin?" selected":""}" data-skin="${s.id}" title="${s.label} — ${s.desc}">
-        <div class="skin-preview skin-${s.id}" ${bg}></div>
-        <span>${s.label}</span>
-      </div>`;
-    }).join("");
+  _buildHTML() {
+    const isGM = game.user.isGM, skin = PokerSettings.getCardSkin(), font = PokerSettings.getUIFont();
+    const skinBtns = CARD_SKINS.map(id => `
+      <div class="skin-opt${id === skin ? " selected" : ""}" data-skin="${id}" title="${L(`Skin.${id}`)} — ${L(`SkinDesc.${id}`)}">
+        <div class="skin-preview skin-${id}"></div>
+        <span>${L(`Skin.${id}`)}</span>
+      </div>`).join("");
 
     const felt = game.settings.get(MODULE_ID, "tableFelt") === "bordo" ? "bordo" : "green";
     const swatches = [["green", "top-a"], ["bordo", "top-b"]].map(([k, img]) =>
@@ -215,8 +136,8 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
             style="background:url('modules/burn-gambling/poker/assets/table/${img}.webp') center/240% no-repeat"></div>`
     ).join("");
 
-    return `<div class="pset-scroll" style="padding:16px;background:#0d1a0f;color:#e8d9a0;font-family:'IM Fell English SC',serif">
-      <h2 style="font-family:'Cinzel Decorative',cursive;color:#f0c040;text-align:center;margin-bottom:16px;font-size:1.1em">
+    return `<div class="pset-scroll" style="padding:16px;background:#0d1a0f;color:#e8d9a0;font-family:'Alegreya',serif">
+      <h2 style="font-family:'Caveat',cursive;color:#f0c040;text-align:center;margin-bottom:16px;font-size:1.1em">
         ${L("Settings.TableTitle")}
       </h2>
 
@@ -226,7 +147,7 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
         <div class="hint">${L("Settings.SkinHint2")}</div>
       </div>
 
-      ${isGM ? this._buildGMHTML({ stakes, unoRules }) : ""}
+      ${isGM ? this._buildGMHTML() : ""}
 
       ${isGM ? `<div class="pset-group">
         <label>🟢 ${L("Settings.FeltLabel")} <span style="font-size:.75em;color:#70a060">${L("Settings.ForAll")}</span></label>
@@ -240,11 +161,8 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
             ✍️ ${L("Settings.UIFont")} <span style="font-size:.75em;color:#70a060">${L("Settings.OnlyYou")}</span>
           </label>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
-            ${["Caveat","Alegreya","Pacifico"].map(f => `
-              <div id="font-${f}" class="font-choice${currentFont===f?" selected":""}"
-                style="cursor:pointer;padding:10px 18px;border-radius:8px;border:2px solid ${currentFont===f?"#f0c040":"#3a5a3a"};
-                background:${currentFont===f?"rgba(240,192,64,.15)":"rgba(0,0,0,.3)"};
-                font-family:'${f}',cursive;font-size:1.3em;color:#e8d9a0;transition:all .2s">
+            ${FONTS.map(f => `
+              <div class="font-choice${f === font ? " selected" : ""}" data-font="${f}" style="font-family:'${f}',cursive">
                 ${L("Settings.FontSample")} 🃏 ${f}
               </div>`).join("")}
           </div>
@@ -263,70 +181,32 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
     </div>`;
   }
 
-  _onRender(_ctx, _opts) {
+  _onRender(context, options) {
+    super._onRender(context, options);
     const el = this.element;
-    let _skin  = PokerSettings.getCardSkin();
-    let _color = PokerSettings.getFeltColor();
-    let _font  = PokerSettings.getUIFont();
+    // Один выбранный из группы плиток
+    for (const sel of [".skin-opt", ".font-choice", ".felt-opt"]) {
+      const group = el.querySelectorAll(sel);
+      group.forEach(o => o.addEventListener("click", () => group.forEach(x => x.classList.toggle("selected", x === o))));
+    }
+    el.querySelector("#pset-close").addEventListener("click", () => this.close());
+    el.querySelector("#pset-save").addEventListener("click", (e) => { e.currentTarget.disabled = true; this._save(); });
+  }
 
-    // Font choice clicks
-    el.querySelectorAll(".font-choice, [id^='font-']").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const font = btn.id.replace("font-", "");
-        _font = font;
-        el.querySelectorAll("[id^='font-']").forEach(b => {
-          b.style.borderColor = "#3a5a3a";
-          b.style.background  = "rgba(0,0,0,.3)";
-        });
-        btn.style.borderColor = "#f0c040";
-        btn.style.background  = "rgba(240,192,64,.15)";
-      });
-    });
-
-    el.querySelectorAll(".skin-opt").forEach(btn => {
-      btn.addEventListener("click", () => {
-        el.querySelectorAll(".skin-opt").forEach(b => b.classList.remove("selected"));
-        btn.classList.add("selected");
-        _skin = btn.dataset.skin;
-      });
-    });
-
-    let _felt = game.settings.get(MODULE_ID, "tableFelt");
-    el.querySelectorAll(".felt-opt").forEach(sw => {
-      sw.addEventListener("click", () => {
-        el.querySelectorAll(".felt-opt").forEach(s => s.classList.remove("selected"));
-        sw.classList.add("selected");
-        _felt = sw.dataset.felt;
-      });
-    });
-
-    el.querySelector("#pset-save")?.addEventListener("click", async () => {
-      // GM-only world settings: stakes + UNO house rules
-      if (game.user.isGM) {
-        const mode = el.querySelector('input[name="stakes-mode"]:checked')?.value || "none";
-        const cur  = el.querySelector("#stakes-currency")?.value || "gp";
-        const stk  = Math.max(1, parseInt(el.querySelector("#stakes-stack")?.value) || 1000);
-        await game.settings.set(MODULE_ID, "stakesMode", mode);
-        await game.settings.set(MODULE_ID, "stakesCurrency", cur);
-        await game.settings.set(MODULE_ID, "chipStack", stk);
-        const rules = {};
-        el.querySelectorAll(".uno-rule-cb").forEach(cb => { rules[cb.dataset.rule] = cb.checked; });
-        if (Object.keys(rules).length) await game.settings.set(MODULE_ID, "unoRules", rules);
-      }
-      await PokerSettings.setCardSkin(_skin);
-      await PokerSettings.setUIFont(_font);
-      // Применяем шрифт сразу
-      document.querySelectorAll("#poker-root").forEach(r => {
-        r.style.setProperty("--cg-font", `'${_font}'`);
-        r.style.setProperty("--cg-font-title", `'${_font}'`);
-      });
-      // Цвет стола — настройка мира «для всех»: у игрока на неё нет прав,
-      // раньше сохранение падало и окно не закрывалось. Секция у него скрыта.
-      if (game.user.isGM && _felt !== game.settings.get(MODULE_ID, "tableFelt"))
-        await game.settings.set(MODULE_ID, "tableFelt", _felt);
-      ui.notifications.info(L("Settings.Saved"));
-      this.close();
-    });
-    el.querySelector("#pset-close")?.addEventListener("click", () => this.close());
+  async _save() {
+    const el = this.element, set = (key, value) => game.settings.set(MODULE_ID, key, value);
+    await set("cardSkin", el.querySelector(".skin-opt.selected").dataset.skin);
+    await set("uiFont", el.querySelector(".font-choice.selected").dataset.font);
+    document.querySelectorAll("#poker-root").forEach(PokerSettings.applyFont);
+    // Настройки мира — только у ГМа, у игрока этих полей нет
+    if (game.user.isGM) {
+      await set("stakesMode", el.querySelector('input[name="stakes-mode"]:checked').value);
+      await set("stakesCurrency", el.querySelector("#stakes-currency").value);
+      await set("chipStack", Math.max(1, parseInt(el.querySelector("#stakes-stack").value) || 1000));
+      await set("unoRules", Object.fromEntries([...el.querySelectorAll(".uno-rule-cb")].map(cb => [cb.dataset.rule, cb.checked])));
+      await set("tableFelt", el.querySelector(".felt-opt.selected").dataset.felt);
+    }
+    ui.notifications.info(L("Settings.Saved"));
+    this.close();
   }
 }

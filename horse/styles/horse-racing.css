@@ -98,7 +98,7 @@
 .hr2-top { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
 .hr2-say { padding: 3px 12px; color: #e6d8b8; background: rgba(11,10,19,.78); border: 1px solid #302831; border-radius: 4px; white-space: nowrap; }
 .hr2-banner { padding: 6px 18px; font-family: "Modesto Condensed", serif; font-size: 22px; color: #f0cf86; background: rgba(11,10,19,.9); border: 1px solid #b8862e; border-radius: 4px; box-shadow: 0 3px 12px #000a; }
-.hr2-board { position: absolute; padding: 8px 10px; background: rgba(11,10,19,.86); border: 1px solid #302831; border-radius: 6px; font-size: 13px; min-width: 250px; }
+.hr2-board { position: absolute; right: 12px; top: 10px; padding: 8px 10px; background: rgba(11,10,19,.86); border: 1px solid #302831; border-radius: 6px; font-size: 13px; min-width: 250px; }
 .hr2-board h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: #efe6d8; display: flex; justify-content: space-between; border: 0; font-family: inherit; }
 .hr2-board h3 span { color: #a8a294; font-weight: 400; }
 .hr2-board .row { display: grid; grid-template-columns: 18px 24px 1fr auto; gap: 6px; align-items: center; height: 21px; transition: transform .35s; }

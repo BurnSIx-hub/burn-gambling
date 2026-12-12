@@ -1,6 +1,5 @@
 {
   "HORSERACING.WindowTitle": "Скачки",
-  "HORSERACING.ToolbarButton": "Скачки",
   "HORSERACING.HorseN": "Лошадь {n}",
   "HORSERACING.Default.Names": "Гроза|Пепел|Медовый|Барон|Северный Ветер|Ласточка|Ведьмин Хвост|Чёрный Принц",
 
@@ -83,6 +82,7 @@
   "HORSERACING.Give.Confirm": "Выдать",
   "HORSERACING.Give.Cancel": "Отмена",
 
+  "HORSERACING.Notif.NoGM": "Ведущего нет в игре: ставку некому принять",
   "HORSERACING.Notif.NotEnough": "Недостаточно средств!",
   "HORSERACING.Notif.BetAccepted": "Ставка принята!",
   "HORSERACING.Notif.Odds": "Считаю коэффициенты…",

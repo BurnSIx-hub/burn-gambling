@@ -3,290 +3,203 @@
 // Подкидной + Переводной Дурак · 36 карт (6–A) · 2–6 игроков
 // ============================================================
 
+import { bus, L, LF, shuffle, seatNotify, cardIndex } from "./bus.mjs";
+
 const SUITS = ["♠","♥","♦","♣"];
 const RANKS = ["6","7","8","9","10","J","Q","K","A"];
-const RANK_ORDER = { "6":0,"7":1,"8":2,"9":3,"10":4,"J":5,"Q":6,"K":7,"A":8 };
 
-function buildDeck36() {
-  const d=[];
-  for (const s of SUITS) for (const r of RANKS) d.push({rank:r,suit:s});
-  return d.sort(()=>Math.random()-0.5);
-}
-function rv(card) { return RANK_ORDER[card.rank]??0; }
-function canBeat(attack, defense, trump) {
-  if (defense.suit===attack.suit) return rv(defense)>rv(attack);
-  if (defense.suit===trump && attack.suit!==trump) return true;
-  return false;
+const rv = (card) => RANKS.indexOf(card.rank);
+export const cardKey = (c) => c.rank + c.suit;
+
+function canBeat(attack, defense, trumpSuit) {
+  if (defense.suit === attack.suit) return rv(defense) > rv(attack);
+  return defense.suit === trumpSuit;
 }
 
 export const durakInitialState = () => ({
   phase: "setup",       // setup | playing | gameover
   variant: "podkidnoy", // podkidnoy | perevodny
   players: [],
-  deck: [],
+  deck: [],             // раздаётся с конца; козырь лежит первым и уходит последним
   trump: null,
-  trumpSuit: "",
   table: [],            // [{attack, defense|null}]
   attackerIdx: 0,
   defenderIdx: 1,
-  activeIdx: 0,
-  translators: [],      // indices of players who translated this round (переводной)
+  translators: [],      // кто переводил в этом заходе (переводной)
   log: [],
-  loser: null,
+  loserIdx: -1,         // -1 после конца партии — ничья
 });
 
-export class DurakGame {
-  constructor() { this.S = durakInitialState(); window._durakGame = this; }
+/** Ранги, которые можно подкидывать. */
+export const tableRanks = (S) => S.table.flatMap(t => [t.attack.rank, t.defense?.rank]).filter(Boolean);
 
-  push() {
-    window._pokerSendState?.("DURAK_STATE", this.S); // каждому своя копия, см. state-view.mjs
-    window._durakApp?.onStateUpdate(this.S);
-  }
-  log(msg) { this.S.log.unshift(msg); if(this.S.log.length>60) this.S.log.pop(); }
+export function nextAlive(S, from) {
+  const n = S.players.length;
+  for (let i = 1; i <= n; i++) { const idx = (from + i) % n; if (!S.players[idx].outOfGame) return idx; }
+  return from;
+}
+
+/** Можно ли перевести: ничего не отбито, ранг тот же, а у следующего хватит карт. */
+export function canTranslate(S, card) {
+  return S.variant === "perevodny" && S.table.length > 0
+    && S.table.every(t => !t.defense) && S.table[0].attack.rank === card.rank
+    && S.players[nextAlive(S, S.defenderIdx)].hand.length > S.table.length;
+}
+
+export class DurakGame {
+  static KIND = "durak";
+  constructor(state) { this.S = state ?? durakInitialState(); bus.game = this; }
+
+  push() { bus.sendState(this); }
+  log(msg) { this.S.log.unshift(msg); if (this.S.log.length > 60) this.S.log.pop(); }
 
   startGame({ players, variant = "podkidnoy" }) {
-    const built = players.map(p => {
-      const actor = p.actorId ? game.actors.get(p.actorId) : null;
-      return { name:actor?.name??game.i18n.localize("POKER.P.Player"), actorId:p.actorId, userId:p.userId, hand:[], outOfGame:false };
-    });
-    this.S.players  = built;
-    this.S.variant  = variant;
-    const vName = game.i18n.localize(variant === "perevodny" ? "POKER.DK.VPerevod" : "POKER.DK.VPodkid");
-    this.log(game.i18n.format("POKER.DK.LogStarted",{variant:vName}) + built.map(p=>p.name).join(", "));
-    this._deal();
+    this.S = durakInitialState();
+    this.S.variant = variant;
+    this.S.players = players.map(p => ({
+      name: game.actors.get(p.actorId)?.name ?? L("P.Player"), actorId: p.actorId, userId: p.userId, hand: [], outOfGame: false,
+    }));
+    this._deal("DK.LogStarted", -1);
   }
 
-  _deal() {
-    this.S.deck = buildDeck36();
-    this.S.trump = this.S.deck.shift();
-    this.S.trumpSuit = this.S.trump.suit;
-    this.S.translators = [];
-    window._pokerSound?.("new_round.mp3");
-    for (const p of this.S.players) {
-      p.hand = []; p.outOfGame = false;
-      for (let i=0; i<6; i++) { const c=this.S.deck.pop(); if(c) p.hand.push(c); }
-    }
-    window._pokerSound?.("dealing.mp3");
-    this.S.deck.unshift(this.S.trump);
+  /** Реванш тем же составом: начинает проигравший. */
+  rematch() {
+    const { players, variant, loserIdx, phase } = this.S;
+    if (phase !== "gameover") return;
+    this.S = durakInitialState();
+    this.S.variant = variant;
+    this.S.players = players;
+    this._deal("DK.LogRematch", loserIdx);
+  }
 
-    let minTrump=99, firstAtt=0;
-    this.S.players.forEach((p,i) => {
-      p.hand.forEach(c => {
-        if (c.suit===this.S.trumpSuit && rv(c)<minTrump) { minTrump=rv(c); firstAtt=i; }
-      });
-    });
-    this.S.attackerIdx = firstAtt;
-    this.S.defenderIdx = this._nextAlive(firstAtt);
-    this.S.activeIdx   = firstAtt;
-    this.S.table = [];
-    this.S.phase = "playing";
-    this.log(game.i18n.format("POKER.DK.LogTrump",{card:this.S.trump.rank+this.S.trump.suit,name:this.S.players[firstAtt].name}));
+  _deal(logKey, first) {
+    const S = this.S;
+    this.log(LF(logKey, { variant: L(S.variant === "perevodny" ? "DK.VPerevod" : "DK.VPodkid") }) + S.players.map(p => p.name).join(", "));
+    S.deck = shuffle(SUITS.flatMap(suit => RANKS.map(rank => ({ rank, suit }))));
+    S.trump = S.deck[0];
+    bus.sound("new_round.mp3");
+    for (const p of S.players) { p.hand = S.deck.splice(-6); p.outOfGame = false; }
+    bus.sound("dealing.mp3");
+
+    // Первым ходит проигравший, а в новой партии — у кого младший козырь
+    const byFool = first >= 0;
+    if (!byFool) {
+      let min = 99; first = 0;
+      S.players.forEach((p, i) => p.hand.forEach(c => { if (c.suit === S.trump.suit && rv(c) < min) { min = rv(c); first = i; } }));
+    }
+    S.attackerIdx = first;
+    S.defenderIdx = nextAlive(S, first);
+    S.phase = "playing";
+    this.log(LF(byFool ? "DK.LogTrumpFool" : "DK.LogTrump", { card: cardKey(S.trump), name: S.players[first].name }));
     this.push();
   }
 
-  _nextAlive(from) {
-    const n = this.S.players.length;
-    for (let i=1; i<=n; i++) {
-      const idx=(from+i)%n;
-      if (!this.S.players[idx].outOfGame) return idx;
-    }
-    return from;
-  }
-
   // Any non-defender can attack / подкидывать (подкидной + переводной)
-  attack({ playerIdx, cardIdx }) {
-    const p = this.S.players[playerIdx];
-    if (!p||p.outOfGame) return;
-    if (this.S.phase!=="playing") return;
-    if (playerIdx===this.S.defenderIdx) return;
+  attack({ playerIdx, cardIdx, card: key }) {
+    const S = this.S, p = S.players[playerIdx];
+    if (S.phase !== "playing" || !p || p.outOfGame || playerIdx === S.defenderIdx) return;
     // Empty table: only attacker starts the round
-    if (this.S.table.length===0 && playerIdx!==this.S.attackerIdx) return;
+    if (!S.table.length && playerIdx !== S.attackerIdx) return;
+    const idx = cardIndex(p.hand, cardIdx, key, cardKey);
+    const card = p.hand[idx]; if (!card) return;
+    if (S.table.length && !tableRanks(S).includes(card.rank)) return seatNotify(p, "DK.OnlySameRank");
+    const beaten = S.table.filter(t => t.defense).length;
+    if (S.table.length >= Math.min(6, S.players[S.defenderIdx].hand.length + beaten)) return seatNotify(p, "DK.TableFull");
 
-    const card = p.hand[cardIdx];
-    if (!card) return;
-    if (this.S.table.length>0) {
-      const ranks = this.S.table.flatMap(t=>[t.attack?.rank, t.defense?.rank]).filter(Boolean);
-      if (!ranks.includes(card.rank)) {
-        ui.notifications?.warn(game.i18n.localize("POKER.DK.OnlySameRank"));
-        this.push(); return;
-      }
-    }
-    const maxAtk = Math.min(6, this.S.players[this.S.defenderIdx].hand.length + this.S.table.filter(t=>t.defense).length);
-    if (this.S.table.length >= maxAtk) { this.push(); return; }
-
-    p.hand.splice(cardIdx,1);
-    window._pokerSound?.("put_card.mp3");
-    this.S.table.push({ attack:card, defense:null });
-    this.log(game.i18n.format("POKER.DK.LogAttack",{name:p.name,card:card.rank+card.suit}));
-    this.S.activeIdx = this.S.defenderIdx;
+    p.hand.splice(idx, 1);
+    bus.sound("put_card.mp3");
+    S.table.push({ attack: card, defense: null });
+    this.log(LF("DK.LogAttack", { name: p.name, card: cardKey(card) }));
     this.push();
   }
 
   // Переводной only: defender redirects attack by playing same rank
-  translate({ playerIdx, cardIdx }) {
-    if (this.S.variant !== "perevodny") return;
-    if (playerIdx !== this.S.defenderIdx) return;
-    if (this.S.phase !== "playing") return;
-    if (this.S.table.length === 0) return;
-    // Translation only possible if no cards beaten yet
-    if (this.S.table.some(t => t.defense !== null)) return;
+  translate({ playerIdx, cardIdx, card: key }) {
+    const S = this.S, p = S.players[playerIdx];
+    if (S.phase !== "playing" || playerIdx !== S.defenderIdx) return;
+    const idx = cardIndex(p.hand, cardIdx, key, cardKey);
+    const card = p.hand[idx];
+    if (!card || !canTranslate(S, card)) return;
 
-    const p = this.S.players[playerIdx];
-    const card = p.hand[cardIdx];
-    if (!card) return;
-
-    const attackRanks = this.S.table.map(t => t.attack.rank);
-    if (!attackRanks.includes(card.rank)) {
-      ui.notifications?.warn(game.i18n.localize("POKER.DK.TranslateSameRank"));
-      return;
-    }
-
-    const newDefIdx = this._nextAlive(playerIdx);
-    const newDefCards = this.S.players[newDefIdx].hand.length;
-    if (newDefCards <= this.S.table.length) {
-      ui.notifications?.warn(game.i18n.localize("POKER.DK.CantAcceptTranslate"));
-      return;
-    }
-
-    p.hand.splice(cardIdx, 1);
-    window._pokerSound?.("put_card.mp3");
-    this.S.table.push({ attack: card, defense: null });
-    this.log(game.i18n.format("POKER.DK.LogTranslate",{name:p.name,card:card.rank+card.suit,target:this.S.players[newDefIdx].name}));
-
-    if (!this.S.translators.includes(playerIdx)) this.S.translators.push(playerIdx);
-    this.S.defenderIdx = newDefIdx;
-    this.S.activeIdx   = newDefIdx;
+    p.hand.splice(idx, 1);
+    bus.sound("put_card.mp3");
+    S.table.push({ attack: card, defense: null });
+    if (!S.translators.includes(playerIdx)) S.translators.push(playerIdx);
+    // Переведший сам становится атакующим. Иначе вдвоём атакующий и защитник
+    // оказывались одним игроком, и закончить заход было некому.
+    S.attackerIdx = playerIdx;
+    S.defenderIdx = nextAlive(S, playerIdx);
+    this.log(LF("DK.LogTranslate", { name: p.name, card: cardKey(card), target: S.players[S.defenderIdx].name }));
     this.push();
   }
 
-  defend({ playerIdx, handCardIdx, tableIdx }) {
-    if (playerIdx!==this.S.defenderIdx) return;
-    const p = this.S.players[playerIdx];
-    const slot = this.S.table[tableIdx];
-    if (!slot||slot.defense) return;
-    const card = p.hand[handCardIdx];
-    if (!card) return;
-    if (!canBeat(slot.attack, card, this.S.trumpSuit)) {
-      this.push(); return;
-    }
-    p.hand.splice(handCardIdx,1);
-    window._pokerSound?.("put_card.mp3");
+  defend({ playerIdx, cardIdx, card: key, tableIdx }) {
+    const S = this.S, p = S.players[playerIdx];
+    if (S.phase !== "playing" || playerIdx !== S.defenderIdx) return;
+    const slot = S.table[tableIdx];
+    if (!slot || slot.defense) return;
+    const idx = cardIndex(p.hand, cardIdx, key, cardKey);
+    const card = p.hand[idx]; if (!card) return;
+    if (!canBeat(slot.attack, card, S.trump.suit))
+      return seatNotify(p, "DK.CantBeat", { a: cardKey(slot.attack), d: cardKey(card) });
+
+    p.hand.splice(idx, 1);
+    bus.sound("put_card.mp3");
     slot.defense = card;
-    this.log(game.i18n.format("POKER.DK.LogDefend",{name:p.name,a:slot.attack.rank+slot.attack.suit,d:card.rank+card.suit}));
-    const unbeaten = this.S.table.filter(t=>!t.defense).length;
-    if (unbeaten===0) this.S.activeIdx = this.S.attackerIdx;
+    this.log(LF("DK.LogDefend", { name: p.name, a: cardKey(slot.attack), d: cardKey(card) }));
     this.push();
   }
 
   takeCards({ playerIdx }) {
-    if (playerIdx!==this.S.defenderIdx) return;
-    const p = this.S.players[playerIdx];
-    const taken = this.S.table.flatMap(t=>[t.attack,t.defense]).filter(Boolean);
+    const S = this.S, p = S.players[playerIdx];
+    if (S.phase !== "playing" || playerIdx !== S.defenderIdx || S.table.every(t => t.defense)) return;
+    const taken = S.table.flatMap(t => [t.attack, t.defense]).filter(Boolean);
     p.hand.push(...taken);
-    this.log(game.i18n.format("POKER.DK.LogTake",{name:p.name,n:taken.length}));
-    this.S.table = [];
-    this.S.translators = [];
-    const nextDef = this._nextAlive(this.S.defenderIdx);
-    this.S.defenderIdx = this._nextAlive(nextDef);
-    this.S.attackerIdx = nextDef;
-    this.S.activeIdx   = nextDef;
-    this._refill();
-    this._checkEnd();
+    this.log(LF("DK.LogTake", { name: p.name, n: taken.length }));
+    this._endRound(nextAlive(S, playerIdx));
   }
 
-  // Only original attacker can pass (end the round)
+  // Only the attacker can pass (end the round)
   passTurn({ playerIdx }) {
-    if (playerIdx !== this.S.attackerIdx) return;
-    const unbeaten = this.S.table.filter(t=>!t.defense).length;
-    if (unbeaten>0) return;
-    this.log(game.i18n.format("POKER.DK.LogDefended",{name:this.S.players[this.S.defenderIdx].name}));
-    this.S.table = [];
-    this.S.translators = [];
-    const oldDef = this.S.defenderIdx;
-    this.S.attackerIdx = oldDef;
-    this.S.defenderIdx = this._nextAlive(oldDef);
-    this.S.activeIdx   = oldDef;
+    const S = this.S;
+    if (S.phase !== "playing" || playerIdx !== S.attackerIdx) return;
+    if (!S.table.length || S.table.some(t => !t.defense)) return;
+    this.log(LF("DK.LogDefended", { name: S.players[S.defenderIdx].name }));
+    this._endRound(S.defenderIdx);
+  }
+
+  /** Конец захода: добор, вышедшие, новые роли. */
+  _endRound(nextAttacker) {
+    const S = this.S;
+    S.table = [];
+    S.translators = [];
     this._refill();
-    this._checkEnd();
-  }
-
-  _refill() {
-    const order = [];
-    let cur = this.S.attackerIdx;
-    for (let i=0; i<this.S.players.length; i++) {
-      if (cur!==this.S.defenderIdx && !this.S.players[cur].outOfGame) order.push(cur);
-      cur = this._nextAlive(cur);
+    for (const p of S.players) if (!p.outOfGame && !p.hand.length) {
+      p.outOfGame = true;
+      this.log(LF("DK.LogWentOut", { name: p.name }));
     }
-    order.push(this.S.defenderIdx);
-    for (const idx of order) {
-      const p = this.S.players[idx];
-      while (p.hand.length<6 && this.S.deck.length>0) {
-        const card = this.S.deck.pop();
-        if (card) { p.hand.push(card); window._pokerSound?.("one_card.mp3"); }
-      }
-    }
-  }
-
-  _checkEnd() {
-    this.S.players.forEach(p => {
-      if (!p.outOfGame && p.hand.length===0 && this.S.deck.length===0) {
-        p.outOfGame=true;
-        this.log(game.i18n.format("POKER.DK.LogWentOut",{name:p.name}));
-      }
-    });
-    const alive = this.S.players.filter(p=>!p.outOfGame);
-    if (alive.length<=1) {
-      this.S.phase="gameover";
-      this.S.loser = alive[0]?.name ?? "???";
-      this.log(game.i18n.format("POKER.DK.LogFool",{name:this.S.loser}));
+    const alive = S.players.filter(p => !p.outOfGame);
+    if (alive.length <= 1) {
+      S.phase = "gameover";
+      S.loserIdx = S.players.indexOf(alive[0]);
+      this.log(alive.length ? LF("DK.LogFool", { name: alive[0].name }) : L("DK.Draw"));
       this.push(); return;
     }
-    if (this.S.players[this.S.attackerIdx]?.outOfGame)
-      this.S.attackerIdx = this._nextAlive(this.S.attackerIdx);
-    // Защищается всегда следующий живой после атакующего. Прежняя правка
-    // по отдельности могла сделать атакующего и защитника одним игроком.
-    this.S.defenderIdx = this._nextAlive(this.S.attackerIdx);
-    this.S.activeIdx = this.S.attackerIdx;
+    S.attackerIdx = S.players[nextAttacker].outOfGame ? nextAlive(S, nextAttacker) : nextAttacker;
+    S.defenderIdx = nextAlive(S, S.attackerIdx);
     this.push();
   }
 
-  resetToSetup() { this.S.phase="setup"; this.push(); }
-
-  rematch() {
-    const loserName = this.S.loser;
-    const variant   = this.S.variant;
-    this.S.players.forEach(p => { p.hand = []; p.outOfGame = false; });
-    this.S.table       = [];
-    this.S.translators = [];
-    this.S.loser       = null;
-    this.S.log         = [];
-    const vName = game.i18n.localize(variant === "perevodny" ? "POKER.DK.VPerevod" : "POKER.DK.VPodkid");
-    this.log(game.i18n.format("POKER.DK.LogRematch",{variant:vName}) + this.S.players.map(p=>p.name).join(", "));
-    this.S.deck  = buildDeck36();
-    this.S.trump = this.S.deck.shift();
-    this.S.trumpSuit = this.S.trump.suit;
-    window._pokerSound?.("new_round.mp3");
-    for (const p of this.S.players) {
-      for (let i=0; i<6; i++) { const c=this.S.deck.pop(); if(c) p.hand.push(c); }
+  /** Добор до шести: начинает атаковавший, по кругу, отбивавшийся — последним. */
+  _refill() {
+    const S = this.S, n = S.players.length, order = [];
+    for (let k = 0; k < n; k++) { const i = (S.attackerIdx + k) % n; if (i !== S.defenderIdx) order.push(i); }
+    order.push(S.defenderIdx);
+    let drew = false;
+    for (const i of order) {
+      const p = S.players[i];
+      while (!p.outOfGame && p.hand.length < 6 && S.deck.length) { p.hand.push(S.deck.pop()); drew = true; }
     }
-    window._pokerSound?.("dealing.mp3");
-    this.S.deck.unshift(this.S.trump);
-    let firstAtt = this.S.players.findIndex(p=>p.name===loserName);
-    if (firstAtt < 0) {
-      let minTrump=99;
-      this.S.players.forEach((p,i) => {
-        p.hand.forEach(c => {
-          if (c.suit===this.S.trumpSuit && rv(c)<minTrump) { minTrump=rv(c); firstAtt=i; }
-        });
-      });
-    }
-    if (firstAtt < 0) firstAtt = 0;
-    this.S.attackerIdx = firstAtt;
-    this.S.defenderIdx = this._nextAlive(firstAtt);
-    this.S.activeIdx   = firstAtt;
-    this.S.variant     = variant;
-    this.S.phase       = "playing";
-    this.log(game.i18n.format("POKER.DK.LogTrumpFool",{card:this.S.trump.rank+this.S.trump.suit,name:this.S.players[firstAtt].name}));
-    this.push();
+    if (drew) bus.sound("one_card.mp3");
   }
 }
