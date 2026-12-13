@@ -25,6 +25,12 @@ each entry.
 The six card backs in `poker/assets/backs/` (Eclipse, Moon Tide, Astrolabe, Roots,
 Red Wave, Stained Glass) are original Blender renders made for this module.
 
+## Sounds
+
+The card sounds in `poker/sounds/` are edited from **Casino Audio** by Kenney
+(https://kenney.nl/assets/casino-audio), released under **CC0 1.0**.
+See [`licenses/Kenney-Casino-Audio-CC0.txt`](licenses/Kenney-Casino-Audio-CC0.txt).
+
 ## Module code
 
 🔥 Gambling itself is MIT-licensed — see [`LICENSE`](LICENSE).

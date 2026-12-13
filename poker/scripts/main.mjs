@@ -39,7 +39,10 @@ bus.emit = (action, data = {}, recipients) =>
 function playLocal(name) {
   foundry.audio.AudioHelper.play({ src: `modules/burn-gambling/poker/sounds/${name}`, volume: 0.8, loop: false }, false);
 }
-bus.sound = (name) => { playLocal(name); bus.emit("PLAY_SOUND", { name }); };
+bus.sound = (name, wait) => {
+  if (wait) { setTimeout(bus.sound, wait, name); return; }
+  playLocal(name); bus.emit("PLAY_SOUND", { name });
+};
 
 // ── Состояние: каждому своя копия ─────────────────────────────
 // Игрок не получает ни колоды, ни чужих рук: их можно прочитать из консоли.

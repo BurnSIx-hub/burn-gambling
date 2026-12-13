@@ -154,7 +154,7 @@ export class UnoGame {
     this.S.deck = buildUnoDeck();
     bus.sound("new_round.mp3");
     for (const p of this.S.players) { p.hand = this.S.deck.splice(-7); p.saidUno = false; }
-    bus.sound("dealing.mp3");
+    bus.sound("dealing.mp3", 900);   // после звука нового кона
 
     // Reveal first card. If wild — pick random color. If action — log and let it take effect.
     let starter = this.S.deck.pop();

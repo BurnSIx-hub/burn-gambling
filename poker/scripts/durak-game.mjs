@@ -79,7 +79,7 @@ export class DurakGame {
     S.trump = S.deck[0];
     bus.sound("new_round.mp3");
     for (const p of S.players) { p.hand = S.deck.splice(-6); p.outOfGame = false; }
-    bus.sound("dealing.mp3");
+    bus.sound("dealing.mp3", 900);   // после звука нового кона
 
     // Первым ходит проигравший, а в новой партии — у кого младший козырь
     const byFool = first >= 0;

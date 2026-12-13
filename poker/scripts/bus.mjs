@@ -21,7 +21,7 @@ export const bus = {
   emit() {},               // (action, data, [userId]?) — сообщение другим клиентам
   sendState() {},          // (game) — разослать состояние стола и перерисовать своё окно
   request() {},            // (kind, method, data) — ход: в свой движок или ГМу-ведущему
-  sound() {},              // (file) — звук у всех за столом
+  sound() {},              // (file, wait) — звук у всех за столом, через wait мс
   openTable() {},          // (kind)
   openLobby() {}, openLobbyForAll() {}, openSettings() {},
 };
