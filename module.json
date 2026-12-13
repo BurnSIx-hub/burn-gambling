@@ -1,7 +1,7 @@
 {
   "id": "burn-gambling",
   "title": "🔥 Gambling",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "compatibility": {
     "minimum": "13",
     "verified": "14"
@@ -14,7 +14,7 @@
   ],
   "url": "https://github.com/BurnSIx-hub/burn-gambling",
   "manifest": "https://github.com/BurnSIx-hub/burn-gambling/releases/latest/download/module.json",
-  "download": "https://github.com/BurnSIx-hub/burn-gambling/releases/download/v1.1.2/module.zip",
+  "download": "https://github.com/BurnSIx-hub/burn-gambling/releases/download/v1.2.0/module.zip",
   "license": "LICENSE",
   "readme": "https://github.com/BurnSIx-hub/burn-gambling#readme",
   "esmodules": [
@@ -46,6 +46,16 @@
       "lang": "ru",
       "name": "Русский",
       "path": "horse/lang/ru.json"
+    },
+    {
+      "lang": "es",
+      "name": "Español",
+      "path": "poker/lang/es.json"
+    },
+    {
+      "lang": "es",
+      "name": "Español",
+      "path": "horse/lang/es.json"
     }
   ],
   "socket": true,

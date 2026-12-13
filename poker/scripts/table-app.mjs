@@ -60,7 +60,7 @@ export class TableApp extends foundry.applications.api.ApplicationV2 {
     const keep = [...root.querySelectorAll("[data-keep]")].map(el => ({
       key: el.dataset.keep, value: el.value, focus: el === document.activeElement, from: el.selectionStart, to: el.selectionEnd,
     }));
-    const S = this.table;
+    const S = this.table; this._backs = 0;   // номер рубашки в перерисовке: сдвигает фазу её движения
     if (S.phase === "setup") { root.classList.remove("cg-mode"); this._drawSetup(root); }
     else this._drawTable(root, S);
     for (const k of keep) {
@@ -95,8 +95,9 @@ export class TableApp extends foundry.applications.api.ApplicationV2 {
     return { icon: "fa-solid fa-scroll", title: L("Table.Log"), html: S.log.slice(0, 40).map(l => `<div>${esc(l)}</div>`).join("") };
   }
 
-  _card(card, { hidden = false, cls = "", attrs = "", extra = "" } = {}) {
-    if (hidden || !card || card.hidden) return `<div class="poker-card back skin-${PokerSettings.getCardSkin()}"></div>`;
+  /** covered — рубашку почти закрывают соседние карты: она неподвижна, чтобы полный стол не грузил браузер. */
+  _card(card, { hidden = false, covered = false, cls = "", attrs = "", extra = "" } = {}) {
+    if (hidden || !card || card.hidden) return PokerSettings.cardBack("poker-card back", { n: this._backs++, covered });
     const red = card.suit === "♥" || card.suit === "♦";
     return `<div class="poker-card ${red ? "red" : "black"}${cls}" ${attrs}>
       <div class="p-rank">${card.rank}</div><div class="p-suit">${card.suit}</div>${extra}

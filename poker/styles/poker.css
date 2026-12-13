@@ -129,8 +129,8 @@
 .poker-settings-app .pset-group{margin-bottom:18px;}
 .poker-settings-app .pset-group > label{display:block;font-size:1em;color:#c8a050;margin-bottom:6px;}
 .poker-settings-app .pset-group .hint{font-family:'Times New Roman',Times,serif;font-size:13px;color:#70a060;margin-top:4px;}
-.poker-settings-app .skin-grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:8px;}
-.poker-settings-app .skin-opt{display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;padding:8px 10px;border:2px solid transparent;border-radius:10px;transition:border-color .2s,background .2s;}
+.poker-settings-app .skin-grid{display:grid;grid-template-columns:repeat(6,auto);gap:8px 4px;justify-content:center;margin-top:8px;}
+.poker-settings-app .skin-opt{display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;padding:8px 4px;text-align:center;border:2px solid transparent;border-radius:10px;transition:border-color .2s,background .2s;}
 .poker-settings-app .skin-opt:hover{background:rgba(255,255,255,.07);}
 .poker-settings-app .skin-opt.selected{border-color:#f0c040;background:rgba(240,192,64,.1);}
 .poker-settings-app .skin-preview{width:36px;height:52px;border-radius:5px;border:2px solid #888;}
@@ -140,6 +140,7 @@
 .poker-settings-app .skin-preview.skin-forest{background:repeating-linear-gradient(135deg,#0a4a1a 0 4px,#051808 4px 8px);border-color:#208040;}
 .poker-settings-app .skin-preview.skin-gold{background:repeating-linear-gradient(135deg,#6a4a00 0 4px,#302000 4px 8px);border-color:#c0a000;}
 .poker-settings-app .skin-preview.skin-obsidian{background:repeating-linear-gradient(135deg,#1a1a2a 0 4px,#080810 4px 8px);border-color:#4040a0;}
+.poker-settings-app .pset-group > label.pset-check{display:flex;align-items:center;gap:6px;width:fit-content;margin-top:8px;cursor:pointer;color:#e8d9a0;}
 .poker-settings-app .skin-opt span{font-size:.78em;color:#c8a050;}
 .poker-settings-app .color-swatches{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px;}
 .poker-settings-app .cswatch{width:36px;height:36px;border-radius:8px;border:3px solid transparent;cursor:pointer;transition:border-color .2s,transform .15s;box-shadow:0 2px 6px #0006;}
@@ -157,20 +158,6 @@
 .poker-settings-app input[type=text],.poker-settings-app input[type=number],.poker-settings-app select{height:auto;min-height:0;line-height:1.35;}
 .poker-settings-app input[type=text]:focus,.poker-settings-app select:focus{border-color:#9040d0;box-shadow:0 0 10px #9040d055;}
 
-/* ── Mucha card back skin ─────────────────────────────────────── */
-#poker-root .poker-card.back.skin-mucha{
-  background-image:url('../assets/card-back-mucha.jpg');
-  background-size:cover;
-  background-position:center;
-  border-color:#3a5a3a;
-  border-width:2px;
-}
-.poker-settings-app .skin-preview.skin-mucha{
-  background-image:url('../assets/card-back-mucha.jpg');
-  background-size:cover;
-  background-position:center;
-  border-color:#3a5a3a;
-}
 
 /* ══════════════════════════════════════════════════════════════
    LOBBY — game selection screen
@@ -320,72 +307,65 @@
 #poker-root .hist-table tr:hover td{background:rgba(255,255,255,.03);}
 
 /* ══════════════════════════════════════════════════════════════
-   IMAGE CARD SKINS
+   ЖИВЫЕ РУБАШКИ (свои рендеры из Blender, assets/backs)
+   Без .bk-live — одна неподвижная картинка. С ней поверх основы лежат
+   слои; движутся только opacity и transform, всё внутри рамки.
+   --t — общие часы со сдвигом карты (PokerSettings.cardBack).
    ══════════════════════════════════════════════════════════════ */
+:is(#poker-root .poker-card.back,.poker-settings-app .skin-preview):is(.skin-eclipse,.skin-tide,.skin-astro,.skin-roots,.skin-wave,.skin-rose){background-color:#0b0a0c;background-size:100% 100%;border-color:#7d602c;}
+#poker-root .poker-card.back.skin-eclipse,.poker-settings-app .skin-preview.skin-eclipse{background-image:url('../assets/backs/eclipse.webp');}
+#poker-root .poker-card.back.skin-tide,.poker-settings-app .skin-preview.skin-tide{background-image:url('../assets/backs/tide.webp');}
+#poker-root .poker-card.back.skin-astro,.poker-settings-app .skin-preview.skin-astro{background-image:url('../assets/backs/astro.webp');}
+#poker-root .poker-card.back.skin-roots,.poker-settings-app .skin-preview.skin-roots{background-image:url('../assets/backs/roots.webp');}
+#poker-root .poker-card.back.skin-wave,.poker-settings-app .skin-preview.skin-wave{background-image:url('../assets/backs/wave.webp');}
+#poker-root .poker-card.back.skin-rose,.poker-settings-app .skin-preview.skin-rose{background-image:url('../assets/backs/rose.webp');}
 
-/* Common style for all image skins */
-#poker-root .poker-card.back[class*="skin-elegant"],
-#poker-root .poker-card.back[class*="skin-tarot"],
-#poker-root .poker-card.back[class*="skin-angel"],
-#poker-root .poker-card.back[class*="skin-justice"],
-#poker-root .poker-card.back[class*="skin-edem"],
-#poker-root .poker-card.back[class*="skin-godwar"],
-#poker-root .poker-card.back[class*="skin-angelsky"],
-#poker-root .poker-card.back[class*="skin-marlboro"],
-#poker-root .poker-card.back[class*="skin-angelred"],
-#poker-root .poker-card.back[class*="skin-galaxy"],
-#poker-root .poker-card.back[class*="skin-japan"],
-#poker-root .poker-card.back[class*="skin-darksouls"],
-#poker-root .poker-card.back[class*="skin-blackhole"],
-#poker-root .poker-card.back[class*="skin-universe"],
-#poker-root .poker-card.back[class*="skin-catvangogh"],
-#poker-root .poker-card.back[class*="skin-vangogh"],
-#poker-root .poker-card.back[class*="skin-starnight"],
-#poker-root .poker-card.back[class*="skin-star"] {
-  background-size: cover;
-  background-position: center;
-  border-width: 2px;
-}
+.bk-live{position:relative;overflow:hidden;isolation:isolate;}
+.bk-live i{position:absolute;inset:0;display:block;margin:0;background:center/100% 100% no-repeat;pointer-events:none;}
+@keyframes bk-breathe{0%,100%{opacity:.15}50%{opacity:.85}}
+@keyframes bk-twinkle{0%,100%{opacity:0}50%{opacity:1}}
+@keyframes bk-spin{to{transform:rotate(360deg)}}
 
-/* Individual image bindings */
-#poker-root .poker-card.back.skin-elegant    { background-image: url('../assets/back-elegant.jpg');    border-color: #c8a040; }
-#poker-root .poker-card.back.skin-tarot      { background-image: url('../assets/back-tarot.jpg');      border-color: #c8a040; }
-#poker-root .poker-card.back.skin-angel      { background-image: url('../assets/back-angel.jpg');      border-color: #555; }
-#poker-root .poker-card.back.skin-justice    { background-image: url('../assets/back-justice.jpg');    border-color: #555; }
-#poker-root .poker-card.back.skin-edem       { background-image: url('../assets/back-edem.jpg');       border-color: #b07030; }
-#poker-root .poker-card.back.skin-godwar     { background-image: url('../assets/back-godwar.jpg');     border-color: #c09030; }
-#poker-root .poker-card.back.skin-angelsky   { background-image: url('../assets/back-angel-sky.jpg'); border-color: #888; }
-#poker-root .poker-card.back.skin-marlboro   { background-image: url('../assets/back-marlboro.jpg');   border-color: #333; }
-#poker-root .poker-card.back.skin-angelred   { background-image: url('../assets/back-angel-red.jpg'); border-color: #cc3030; }
-#poker-root .poker-card.back.skin-galaxy     { background-image: url('../assets/back-galaxy.jpg');     border-color: #cc3030; }
-#poker-root .poker-card.back.skin-japan      { background-image: url('../assets/back-japan.jpg');      border-color: #cc2020; }
-#poker-root .poker-card.back.skin-darksouls  { background-image: url('../assets/back-darksouls.jpg'); border-color: #cc4400; }
-#poker-root .poker-card.back.skin-blackhole  { background-image: url('../assets/back-blackhole.jpg'); border-color: #cc4400; }
-#poker-root .poker-card.back.skin-universe   { background-image: url('../assets/back-universe.jpg');   border-color: #9060c0; }
-#poker-root .poker-card.back.skin-catvangogh { background-image: url('../assets/back-cat-vangogh.jpg'); border-color: #a0a020; }
-#poker-root .poker-card.back.skin-vangogh    { background-image: url('../assets/back-vangogh.jpg');    border-color: #6080a0; }
-#poker-root .poker-card.back.skin-starnight  { background-image: url('../assets/back-starnight.jpg'); border-color: #c0a040; }
-#poker-root .poker-card.back.skin-star       { background-image: url('../assets/back-star.jpg');       border-color: #c08030; }
+/* «Затмение»: корона дышит, звёзды мерцают, по золоту идёт блик */
+.bk-live.skin-eclipse .bk-glow{background-image:url('../assets/backs/eclipse-glow.webp');animation:bk-breathe 6s ease-in-out infinite var(--t);}
+.bk-live.skin-eclipse .bk-spark-a{background-image:url('../assets/backs/eclipse-spark-a.webp');animation:bk-twinkle 3.2s ease-in-out infinite var(--t);}
+.bk-live.skin-eclipse .bk-spark-b{background-image:url('../assets/backs/eclipse-spark-b.webp');animation:bk-twinkle 3.2s ease-in-out infinite calc(var(--t) - 1.6s);}
+.bk-live .bk-sheen{mask:url('../assets/backs/eclipse-goldmask.webp') center/100% 100%;}
+.bk-live .bk-sheen::after{content:"";position:absolute;inset:-10% -60%;background:linear-gradient(105deg,transparent 40%,#fff6d8cc 50%,transparent 60%);animation:bk-sheen 7s ease-in-out infinite var(--t);}
+@keyframes bk-sheen{0%,55%{transform:translateX(-70%)}85%,100%{transform:translateX(70%)}}
 
-/* Settings preview thumbnails */
-.poker-settings-app .skin-preview.skin-elegant    { background-image: url('../assets/back-elegant.jpg');    background-size:cover;background-position:center; }
-.poker-settings-app .skin-preview.skin-tarot      { background-image: url('../assets/back-tarot.jpg');      background-size:cover;background-position:center; }
-.poker-settings-app .skin-preview.skin-angel      { background-image: url('../assets/back-angel.jpg');      background-size:cover;background-position:center; }
-.poker-settings-app .skin-preview.skin-justice    { background-image: url('../assets/back-justice.jpg');    background-size:cover;background-position:center; }
-.poker-settings-app .skin-preview.skin-edem       { background-image: url('../assets/back-edem.jpg');       background-size:cover;background-position:center; }
-.poker-settings-app .skin-preview.skin-godwar     { background-image: url('../assets/back-godwar.jpg');     background-size:cover;background-position:center; }
-.poker-settings-app .skin-preview.skin-angelsky   { background-image: url('../assets/back-angel-sky.jpg'); background-size:cover;background-position:center; }
-.poker-settings-app .skin-preview.skin-marlboro   { background-image: url('../assets/back-marlboro.jpg');   background-size:cover;background-position:center; }
-.poker-settings-app .skin-preview.skin-angelred   { background-image: url('../assets/back-angel-red.jpg'); background-size:cover;background-position:center; }
-.poker-settings-app .skin-preview.skin-galaxy     { background-image: url('../assets/back-galaxy.jpg');     background-size:cover;background-position:center; }
-.poker-settings-app .skin-preview.skin-japan      { background-image: url('../assets/back-japan.jpg');      background-size:cover;background-position:center; }
-.poker-settings-app .skin-preview.skin-darksouls  { background-image: url('../assets/back-darksouls.jpg'); background-size:cover;background-position:center; }
-.poker-settings-app .skin-preview.skin-blackhole  { background-image: url('../assets/back-blackhole.jpg'); background-size:cover;background-position:center; }
-.poker-settings-app .skin-preview.skin-universe   { background-image: url('../assets/back-universe.jpg');   background-size:cover;background-position:center; }
-.poker-settings-app .skin-preview.skin-catvangogh { background-image: url('../assets/back-cat-vangogh.jpg'); background-size:cover;background-position:center; }
-.poker-settings-app .skin-preview.skin-vangogh    { background-image: url('../assets/back-vangogh.jpg');    background-size:cover;background-position:center; }
-.poker-settings-app .skin-preview.skin-starnight  { background-image: url('../assets/back-starnight.jpg'); background-size:cover;background-position:center; }
-.poker-settings-app .skin-preview.skin-star       { background-image: url('../assets/back-star.jpg');       background-size:cover;background-position:center; }
+/* «Лунный прилив»: вода — полоса из 24 кадров, едет шагами */
+#poker-root .poker-card.back.bk-live.skin-tide,.poker-settings-app .skin-preview.bk-live.skin-tide{background-image:url('../assets/backs/tide-base.webp');}
+.bk-live .bk-sea{inset:60.317% auto auto 6.944%;width:86.111%;height:34.722%;overflow:hidden;}
+.bk-live .bk-sea::after{content:"";position:absolute;left:0;top:0;width:100%;height:2400%;background:url('../assets/backs/tide-sea.webp') 0 0/100% 100% no-repeat;animation:bk-sea 2.4s steps(24) infinite var(--t);}
+@keyframes bk-sea{to{transform:translateY(-100%)}}
+.bk-live.skin-tide .bk-spark-a{background-image:url('../assets/backs/tide-spark-a.webp');animation:bk-twinkle 4s ease-in-out infinite var(--t);}
+.bk-live.skin-tide .bk-spark-b{background-image:url('../assets/backs/tide-spark-b.webp');animation:bk-twinkle 4s ease-in-out infinite calc(var(--t) - 2s);}
+
+/* «Астролябия»: кольца вращаются с разной скоростью */
+#poker-root .poker-card.back.bk-live.skin-astro,.poker-settings-app .skin-preview.bk-live.skin-astro{background-image:url('../assets/backs/astro-base.webp');}
+.bk-live .bk-ring1{background-image:url('../assets/backs/astro-ring1.webp');animation:bk-spin 90s linear infinite var(--t);}
+.bk-live .bk-ring2{background-image:url('../assets/backs/astro-ring2.webp');animation:bk-spin 55s linear infinite reverse var(--t);}
+.bk-live .bk-ring3{background-image:url('../assets/backs/astro-ring3.webp');animation:bk-spin 30s linear infinite var(--t);}
+
+/* «Корни»: от центра по золоту бежит волна света */
+.bk-live .bk-pulse{mask:url('../assets/backs/roots-mask.webp') center/100% 100%;}
+.bk-live .bk-pulse::after{content:"";position:absolute;left:50%;top:50%;width:360%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,transparent 36%,#fff3c8 44%,#fffbe8 45.5%,#fff3c8 47%,transparent 54%);animation:bk-pulse 5.5s cubic-bezier(.3,.1,.6,1) infinite var(--t);}
+@keyframes bk-pulse{0%{transform:translate(-50%,-50%) scale(.04);opacity:1}80%{opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
+
+/* «Красная волна»: полосы волн качаются, каждая в своём ритме */
+#poker-root .poker-card.back.bk-live.skin-wave,.poker-settings-app .skin-preview.bk-live.skin-wave{background-image:url('../assets/backs/wave-base.webp');}
+.bk-live .bk-waves{inset:4.88% 6.83%;overflow:hidden;}
+.bk-live .bk-waves i{inset:-5.41% auto auto -22.39%;width:144.78%;height:110.82%;}
+.bk-live .bk-band1{background-image:url('../assets/backs/wave-band1.webp');animation:bk-sway 9s ease-in-out infinite alternate var(--t);}
+.bk-live .bk-band2{background-image:url('../assets/backs/wave-band2.webp');animation:bk-sway 7s ease-in-out infinite alternate-reverse var(--t);}
+.bk-live .bk-band3{background-image:url('../assets/backs/wave-band3.webp');animation:bk-sway 8s ease-in-out infinite alternate var(--t);}
+.bk-live .bk-band4{background-image:url('../assets/backs/wave-band4.webp');animation:bk-sway 6s ease-in-out infinite alternate-reverse var(--t);}
+@keyframes bk-sway{0%{transform:translate(-2.2%,.35%)}50%{transform:translate(0,-.35%)}100%{transform:translate(2.2%,.35%)}}
+
+/* «Витраж»: по стёклам обходит луч света */
+.bk-live .bk-light{mask:url('../assets/backs/rose-glassmask.webp') center/100% 100%;}
+.bk-live .bk-light::after{content:"";position:absolute;left:50%;top:50%;width:260%;aspect-ratio:1;margin:-130% 0 0 -130%;background:conic-gradient(transparent 0 58%,#fff1c8c0 70%,#fffaeef0 75%,#fff1c8c0 80%,transparent 92%);animation:bk-spin 14s linear infinite var(--t);}
 
 /* ── Chip currency display ───────────────────────────────────── */
 #poker-root .pp::before { content: "🎰 "; }
@@ -626,7 +606,10 @@
 #poker-root .cg-panel .combo-name{font-size:13px;color:#efe6d8;font-family:Signika,sans-serif;}
 #poker-root .cg-panel .combo-desc{font-size:12px;color:#a8a294;}
 #poker-root .cg-panel .combo-rank{background:#302831;border-color:#4b4a44;color:#f0cf86;font-size:11px;}
-#poker-root .cg-panel .hist-table{font-family:Signika,sans-serif;}
+#poker-root .cg-panel .hist-table{width:100%;font-family:Signika,sans-serif;}
+#poker-root .cg-panel .hist-table :is(th,td){padding:4px 5px;}
+#poker-root .cg-panel .hist-table th{white-space:nowrap;}
+#poker-root .cg-panel .hist-table .hist-name{overflow-wrap:anywhere;}
 #poker-root .cg-actions{position:absolute;right:12px;bottom:12px;max-width:min(560px,60%);display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px;background:rgba(11,10,19,.88);border:1px solid #302831;border-radius:6px;}
 #poker-root .cg-actions .btn-row,#poker-root .cg-actions .bet-row{margin:0;gap:6px;justify-content:flex-end;}
 #poker-root .cg-actions #turn-bar,#poker-root .cg-actions #call-hint{margin:0;padding:0 2px;background:none;border:0;font-size:13px;color:#c9c7b8;text-align:right;}
@@ -646,4 +629,5 @@
 #poker-root .cg-hud .cg-tool.active{border-color:#b8862e;color:#f0cf86;}
 #poker-root .cg-hud input[type=text],#poker-root .cg-stage input[type=text]{width:90px;height:30px;padding:0 6px;font-family:Signika,sans-serif;font-size:14px;color:#efe6d8;background:#0b0a13;border:1px solid #4b4a44;border-radius:4px;box-shadow:none;}
 #poker-root .cg-stage input[type=text]{width:64px;height:24px;font-size:12px;}
+#poker-root .cg-stage input.bj-bet-inp[type=text]{width:92px;}
 .poker-settings-app .cswatch.felt-opt{width:110px;height:70px;border-radius:6px;}

@@ -9,9 +9,18 @@ import { UNO_RULE_IDS, getUnoRules }      from "./uno-game.mjs";
 // Рубашки: картинка и цвет — в poker.css (.skin-*), названия — POKER.Skin.* и POKER.SkinDesc.*
 const CARD_SKINS = [
   "classic", "tavern", "ocean", "forest", "gold", "obsidian",
-  "mucha", "elegant", "tarot", "angel", "justice", "edem", "godwar", "angelsky", "marlboro", "angelred",
-  "galaxy", "japan", "darksouls", "blackhole", "universe", "catvangogh", "vangogh", "starnight", "star",
+  "eclipse", "tide", "astro", "roots", "wave", "rose",
 ];
+// Слои живых рубашек поверх основы; что и как движется — в poker.css, «Живые рубашки»
+const layers = (names) => names.split(" ").map(n => `<i class="bk-${n}"></i>`).join("");
+const LIVE_BACKS = {
+  eclipse: layers("glow spark-a spark-b sheen"),
+  tide:    layers("sea spark-a spark-b"),
+  astro:   layers("ring1 ring2 ring3"),
+  roots:   layers("pulse"),
+  wave:    `<i class="bk-waves">${layers("band1 band2 band3 band4")}</i>`,
+  rose:    layers("light"),
+};
 const FONTS = ["Caveat", "Alegreya", "Pacifico"];
 
 // Рубашка и сукно меняются сразу, не дожидаясь чужого хода
@@ -23,6 +32,7 @@ export class PokerSettings {
   static register() {
     game.settings.register(MODULE_ID, "uiFont", { scope: "client", config: false, type: String, default: "Caveat" });
     game.settings.register(MODULE_ID, "cardSkin", { scope: "client", config: false, type: String, default: "classic", onChange: redrawTables });
+    game.settings.register(MODULE_ID, "animateBacks", { scope: "client", config: false, type: Boolean, default: true, onChange: redrawTables });
     // Сукно круглого стола: зелёное или бордо (видят все, меняет ГМ)
     game.settings.register(MODULE_ID, "tableFelt", { scope: "world", config: false, type: String, default: "green", onChange: redrawTables });
     // ── Stakes (poker & blackjack): toy chips by default ──────
@@ -48,6 +58,16 @@ export class PokerSettings {
 
   // Незнакомое значение (рубашку убрали из набора) — обычная рубашка и обычный шрифт
   static getCardSkin() { const v = game.settings.get(MODULE_ID, "cardSkin"); return CARD_SKINS.includes(v) ? v : CARD_SKINS[0]; }
+  /**
+   * Рубашка карты. Фаза движения берётся от общих часов, поэтому перерисовка стола
+   * её не сбивает; n сдвигает фазу, чтобы соседние карты не мигали хором.
+   */
+  static cardBack(cls, { skin = PokerSettings.getCardSkin(), n = 0, covered = false, animate = game.settings.get(MODULE_ID, "animateBacks") } = {}) {
+    const still = covered || !LIVE_BACKS[skin] || !animate || game.settings.get("core", "photosensitiveMode")
+      || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (still) return `<div class="${cls} skin-${skin}"></div>`;
+    return `<div class="${cls} skin-${skin} bk-live" style="--t:-${(performance.now() / 1000 + n * 2.7).toFixed(2)}s">${LIVE_BACKS[skin]}</div>`;
+  }
   static getUIFont()   { const v = game.settings.get(MODULE_ID, "uiFont");   return FONTS.includes(v) ? v : FONTS[0]; }
   static applyFont(root) {
     const font = `'${PokerSettings.getUIFont()}'`;
@@ -124,9 +144,9 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
 
   _buildHTML() {
     const isGM = game.user.isGM, skin = PokerSettings.getCardSkin(), font = PokerSettings.getUIFont();
-    const skinBtns = CARD_SKINS.map(id => `
+    const skinBtns = CARD_SKINS.map((id, n) => `
       <div class="skin-opt${id === skin ? " selected" : ""}" data-skin="${id}" title="${L(`Skin.${id}`)} — ${L(`SkinDesc.${id}`)}">
-        <div class="skin-preview skin-${id}"></div>
+        ${PokerSettings.cardBack("skin-preview", { skin: id, n })}
         <span>${L(`Skin.${id}`)}</span>
       </div>`).join("");
 
@@ -143,8 +163,12 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
 
       <div class="pset-group">
         <label>🃏 ${L("Settings.SkinLabel")} <span style="font-size:.75em;color:#70a060">${L("Settings.OnlyYou")}</span></label>
-        <div class="skin-grid" style="max-height:320px;overflow-y:auto;padding-right:4px">${skinBtns}</div>
+        <div class="skin-grid">${skinBtns}</div>
         <div class="hint">${L("Settings.SkinHint2")}</div>
+        <label class="pset-check" title="${L("Settings.AnimateBacksHint")}">
+          <input type="checkbox" id="pset-animate" ${game.settings.get(MODULE_ID, "animateBacks") ? "checked" : ""}>
+          <span>${L("Settings.AnimateBacks")}</span>
+        </label>
       </div>
 
       ${isGM ? this._buildGMHTML() : ""}
@@ -189,6 +213,11 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
       const group = el.querySelectorAll(sel);
       group.forEach(o => o.addEventListener("click", () => group.forEach(x => x.classList.toggle("selected", x === o))));
     }
+    el.querySelector("#pset-animate").addEventListener("change", (e) => {
+      el.querySelectorAll(".skin-opt").forEach((o, n) => {
+        o.firstElementChild.outerHTML = PokerSettings.cardBack("skin-preview", { skin: o.dataset.skin, n, animate: e.target.checked });
+      });
+    });
     el.querySelector("#pset-close").addEventListener("click", () => this.close());
     el.querySelector("#pset-save").addEventListener("click", (e) => { e.currentTarget.disabled = true; this._save(); });
   }
@@ -196,6 +225,7 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
   async _save() {
     const el = this.element, set = (key, value) => game.settings.set(MODULE_ID, key, value);
     await set("cardSkin", el.querySelector(".skin-opt.selected").dataset.skin);
+    await set("animateBacks", el.querySelector("#pset-animate").checked);
     await set("uiFont", el.querySelector(".font-choice.selected").dataset.font);
     document.querySelectorAll("#poker-root").forEach(PokerSettings.applyFont);
     // Настройки мира — только у ГМа, у игрока этих полей нет

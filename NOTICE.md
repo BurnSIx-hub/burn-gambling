@@ -20,6 +20,11 @@ each entry.
   (https://github.com/googlefonts/Pacifico)
   See [`licenses/Pacifico-OFL.txt`](licenses/Pacifico-OFL.txt).
 
+## Card backs
+
+The six card backs in `poker/assets/backs/` (Eclipse, Moon Tide, Astrolabe, Roots,
+Red Wave, Stained Glass) are original Blender renders made for this module.
+
 ## Module code
 
 🔥 Gambling itself is MIT-licensed — see [`LICENSE`](LICENSE).

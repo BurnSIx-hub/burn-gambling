@@ -116,10 +116,10 @@ export class PokerApp extends TableApp {
   _history(S, F) {
     const stats = S.players.map(p => {
       const total = r2(p.sessionWon - p.sessionLost);
-      return `<tr><td>${esc(p.name)}</td><td style="color:#80ff80">+${F(p.sessionWon)}</td><td style="color:#ff8080">−${F(p.sessionLost)}</td>
+      return `<tr><td class="hist-name">${esc(p.name)}</td><td style="color:#80ff80">+${F(p.sessionWon)}</td><td style="color:#ff8080">−${F(p.sessionLost)}</td>
         <td style="color:${total >= 0 ? "#80ff80" : "#ff8080"}">${total >= 0 ? "+" : "−"}${F(Math.abs(total))}</td></tr>`;
     }).join("");
-    const rows = S.roundHistory.map(r => `<tr><td style="color:#f0c040">${r.round}</td><td>${esc(r.winner)}</td>
+    const rows = S.roundHistory.map(r => `<tr><td style="color:#f0c040">${r.round}</td><td class="hist-name">${esc(r.winner)}</td>
       <td style="color:#80ff80">+${F(r.amount)}</td><td style="color:#7a9060;font-size:.85em">${r.combo ? L(`Hand.${r.combo}`) : ""}</td></tr>`).join("");
     const table = (heads, body) => `<table class="hist-table"><thead><tr>${heads.map(k => `<th>${L(k)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`;
     return `<h3 style="margin:0 0 6px;font-size:13px">${L("P.HistStats")}</h3>

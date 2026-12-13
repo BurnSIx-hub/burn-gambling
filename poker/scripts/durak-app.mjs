@@ -37,7 +37,7 @@ export class DurakApp extends TableApp {
       const show = over || mine || (isGM && this._showOthers);
       const play = mine && !over && !p.outOfGame;
       const hand = p.hand.map((c, ci) => {
-        if (!show) return this._card(c, { hidden: true });
+        if (!show) return this._card(c, { hidden: true, covered: ci < p.hand.length - 1 });
         const attrs = `data-pidx="${i}" data-cidx="${ci}"`;
         if (play && isDef) return canTranslate(S, c)
           ? this._card(c, { cls: " durak-translate-card", attrs: `${attrs} title="${L("DK.DefendTip")}"`, extra: `<div class="dk-tr-badge">↩</div>` })
