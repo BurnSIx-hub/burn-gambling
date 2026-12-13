@@ -60,6 +60,7 @@
   "HORSERACING.GM.StableLocked": "La cuadra se puede editar con las apuestas cerradas",
   "HORSERACING.GM.Give": "Dar monedas",
   "HORSERACING.GM.CancelRace": "Anular carrera",
+  "HORSERACING.GM.FastHint": "El doble de rápido, para todos. Se mantiene en las próximas carreras",
   "HORSERACING.GM.Start": "Salida",
   "HORSERACING.GM.OpenAll": "Abrir a todos",
   "HORSERACING.GM.OpenBets": "Abrir apuestas",

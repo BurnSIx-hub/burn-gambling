@@ -249,7 +249,7 @@ export class UnoGame {
       const jump = S.rules.jumpIn && card.color === S.discard[S.discard.length - 1].color;
       this.log(this._lz(jump ? "LogJumpIn" : "LogKillStop", { name: p.name }));
     } else if (!canPlayUnoFull(card, S)) {
-      return seatNotify(p, S.pendingDraw > 0 ? "UNO.MustStackOrDraw" : "UNO.CantPlay");
+      return seatNotify(S.pendingDraw > 0 ? "UNO.MustStackOrDraw" : "UNO.CantPlay");
     }
 
     p.hand.splice(idx, 1);
@@ -490,7 +490,7 @@ export class UnoGame {
     }
 
     // Force play: you must play if you can
-    if (S.rules.forcePlay && p.hand.some(c => canPlayUnoFull(c, S))) return seatNotify(p, "UNO.ForcePlayWarn");
+    if (S.rules.forcePlay && p.hand.some(c => canPlayUnoFull(c, S))) return seatNotify("UNO.ForcePlayWarn");
 
     if (!this._drawCards(p, 1)) {
       // Брать нечего (колода пуста) или некуда (лимит руки)
@@ -546,7 +546,7 @@ export class UnoGame {
   sayUno({ playerIdx }) {
     const S = this.S, p = S.players[playerIdx];
     if (S.rules.silentUno || S.phase === "gameover" || !p || p.saidUno) return;
-    if (p.hand.length > 2) return seatNotify(p, "UNO.UnoOnly12");
+    if (p.hand.length > 2) return seatNotify("UNO.UnoOnly12");
     p.saidUno = true;
     this.log(this._lz("LogUnoShout", { name: p.name }));
     this.push();

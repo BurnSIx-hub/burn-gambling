@@ -60,6 +60,7 @@
   "HORSERACING.GM.StableLocked": "Конюшню можно править, пока ставки закрыты",
   "HORSERACING.GM.Give": "Выдать монеты",
   "HORSERACING.GM.CancelRace": "Отменить забег",
+  "HORSERACING.GM.FastHint": "Вдвое быстрее — у всех. Остаётся включённой и для следующих забегов",
   "HORSERACING.GM.Start": "Старт",
   "HORSERACING.GM.OpenAll": "Открыть всем",
   "HORSERACING.GM.OpenBets": "Открыть ставки",

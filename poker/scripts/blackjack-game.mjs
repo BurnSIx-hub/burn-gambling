@@ -115,7 +115,7 @@ export class BlackjackGame {
     amount = Number(amount);
     if (!(amount > 0)) return;
     const max = bjMaxBet(S);
-    if (amount > max && p.platinum > max) seatNotify(p, "BJ.BetCapped", { n: this._f(max) });
+    if (amount > max && p.platinum > max) seatNotify("BJ.BetCapped", { n: this._f(max) });
     p.bet = toUnit(Math.min(Math.max(minBet(S), amount), p.platinum, max), S.stakes);
     this.log(LF("BJ.LogBet", { name: p.name, n: this._f(p.bet) }));
     if (S.players.every(q => q.bet > 0 || q.sittingOut)) this._dealInitial();
@@ -175,7 +175,7 @@ export class BlackjackGame {
   playerDouble({ playerIdx }) {
     const p = this._turnOf(playerIdx); if (!p || p.hand.length !== 2) return;
     const extra = bjDoubleExtra(this.S, p);
-    if (!extra) return seatNotify(p, "BJ.CantDouble", { name: p.name });
+    if (!extra) return seatNotify("BJ.CantDouble", { name: p.name });
     p.bet = r2(p.bet + extra);
     p.done = true;
     const total = this._takeCard(p);

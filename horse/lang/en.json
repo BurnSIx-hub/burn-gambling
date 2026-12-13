@@ -60,6 +60,7 @@
   "HORSERACING.GM.StableLocked": "The stable can be edited while betting is closed",
   "HORSERACING.GM.Give": "Give coins",
   "HORSERACING.GM.CancelRace": "Cancel race",
+  "HORSERACING.GM.FastHint": "Twice as fast, for everyone. Stays on for the next races too",
   "HORSERACING.GM.Start": "Start",
   "HORSERACING.GM.OpenAll": "Open for everyone",
   "HORSERACING.GM.OpenBets": "Open betting",

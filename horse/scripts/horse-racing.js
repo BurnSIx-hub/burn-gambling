@@ -5,6 +5,7 @@
  * активный ГМ; состояние — в настройке мира horse-racing.raceState.
  */
 import "./race-sim.js";
+import { isMainTab, onMainTab } from "../../scripts/one-tab.mjs";
 const RaceSim = globalThis.RaceSim;
 
 const MODULE_ID = "horse-racing";
@@ -48,7 +49,7 @@ Hooks.once("init", () => {
 
 function currencyName() { return game.settings.get(MODULE_ID, "currencyName")?.trim() || T("CurrencyDefault"); }
 function getBalances() { return foundry.utils.deepClone(game.settings.get(MODULE_ID, "playerBalances") || {}); }
-function isActiveGM() { return !!game.users.activeGM?.isSelf; }
+function isActiveGM() { return !!game.users.activeGM?.isSelf && isMainTab(); }
 
 /** Конюшня по умолчанию: клички из локализации, характеристики разные. */
 function defaultStable(n = 6) {
@@ -93,6 +94,11 @@ function getState() {
 async function saveState(s) { await game.settings.set(MODULE_ID, "raceState", s); }
 async function saveBalances(b) { await game.settings.set(MODULE_ID, "playerBalances", b); }
 
+// Забег рассчитан в своём времени, а показываем мы его быстрее: вдвое, с кнопкой ×2 — вчетверо.
+// startedAt — когда забег начался бы, если бы всё время шёл с нынешней скоростью.
+const rateOf = (s) => (s.fast ? 4 : 2);
+const raceTime = (s) => (game.time.serverTime - (s.startedAt ?? 0)) / 1000 * rateOf(s);
+
 function betOdds(state, type, pick) {
   const o = state.odds; if (!o) return 0;
   if (type === "win") return o.win[pick[0]];
@@ -106,7 +112,7 @@ function betWins(bet, order) {
 }
 
 // ─────────────────────────────────────────────
-// сокет: игроки просят, активный ГМ делает.
+// сокет: игроки и остальные ГМы просят, активный ГМ делает.
 // Состояние целиком лежит в одной настройке, поэтому правки идут строго по
 // одной: две одновременные ставки иначе читали одно и то же, и одна пропадала.
 // ─────────────────────────────────────────────
@@ -122,6 +128,7 @@ Hooks.once("ready", () => {
       case "openApp": if (sender.isGM) openApp(); break;
       case "hrBet": if (isActiveGM()) gmPlaceBet(sender.id, data.bet); break;
       case "hrCancelBet": if (isActiveGM()) gmCancelBet(sender.id, data.id); break;
+      case "hrGM": if (isActiveGM() && sender.isGM && Object.hasOwn(GM_OPS, data.op)) GM_OPS[data.op](...data.args); break;
     }
   });
   // v14 отдаёт сюда HTML из редактора чата: <p>/races</p>
@@ -132,11 +139,22 @@ Hooks.once("ready", () => {
   game.burnGambling ??= {};
   game.burnGambling.openRacing = () => openApp();
   // гонка шла, когда ГМ перезагрузился или вышел, — результат подводит тот, кто теперь главный
-  if (isActiveGM()) scheduleResolve();
+  onMainTab(() => { if (isActiveGM()) scheduleResolve(); });
   Hooks.on("userConnected", () => { if (isActiveGM()) scheduleResolve(); });
 });
 
 function emit(data) { game.socket.emit(SOCKET_EVENT, data); }
+
+/** Кнопка ГМа. Второй ГМ просит главного: две правки с разных машин затёрли бы друг друга. */
+function asGM(op, ...args) {
+  if (isActiveGM()) return GM_OPS[op](...args);
+  game.socket.emit(SOCKET_EVENT, { type: "hrGM", op, args }, { recipients: [game.users.activeGM?.id] });
+}
+function openBets() {
+  if (["racing", "betting"].includes(getState().phase)) return;
+  ui.notifications.info(T("Notif.Odds"));
+  asGM("open");
+}
 
 /** Ставку и отмену проводит только главный ГМ; false — проводить некому. */
 function placeBet(bet) {
@@ -185,7 +203,6 @@ const gmCancelBet = oneByOne(async (userId, id) => {
 const gmOpenBets = oneByOne(async () => {
   const s = getState();
   if (s.phase === "racing" || s.phase === "betting") return;   // второй клик стёр бы уже принятые ставки
-  ui.notifications.info(T("Notif.Odds"));
   if (s.phase === "results") s.raceNo += 1;
   const odds = await RaceSim.odds(s.horses);
   Object.assign(s, { phase: "betting", bets: [], result: null, seed: null, boost: null, odds });
@@ -216,12 +233,21 @@ const gmStart = oneByOne(async (forced) => {
   await saveState(s);      // onChange поставит таймер на подведение итогов
 });
 
+/** Скорость ×2: меняется на ходу, для всех, и остаётся на следующие забеги. */
+const gmSetFast = oneByOne(async (on) => {
+  const s = getState(), t = raceTime(s);
+  if (s.phase !== "racing" || t >= s.T || !!s.fast === !!on) return;
+  s.fast = !!on;
+  s.startedAt = game.time.serverTime - t / rateOf(s) * 1000;
+  await saveState(s);      // onChange передвинет и таймер итогов
+});
+
 let resolveTimer = null;
 function scheduleResolve() {
   clearTimeout(resolveTimer);
   const s = getState();
   if (s.phase !== "racing") return;
-  const wait = Math.max(0, s.startedAt + (s.T + 1.2) * 1000 - game.time.serverTime);
+  const wait = Math.max(0, (s.T - raceTime(s)) / rateOf(s) * 1000 + 800);
   resolveTimer = setTimeout(gmResolve, wait);
 }
 
@@ -265,6 +291,8 @@ const gmAddMoney = oneByOne(async (ids, amt) => {
   await saveBalances(bal);
 });
 
+const GM_OPS = { open: gmOpenBets, cancel: gmCancelRace, start: gmStart, fast: gmSetFast, stable: gmSaveStable, money: gmAddMoney };
+
 async function gmGive() {
   const players = game.users.filter((u) => !u.isGM);
   const content = `<div class="hr2-give">
@@ -278,7 +306,7 @@ async function gmGive() {
     { action: "no", label: T("Give.Cancel") }]
   });
   if (!res || typeof res !== "object" || res.amt < 1) return;
-  await gmAddMoney(res.who === "all" ? players.map((u) => u.id) : [res.who], res.amt);
+  await asGM("money", res.who === "all" ? players.map((u) => u.id) : [res.who], res.amt);
   const target = res.who === "all" ? T("Chat.AllPlayers") : esc(game.users.get(res.who)?.name ?? "");
   ChatMessage.create({ content: T("Chat.Given", { amount: res.amt, currency: esc(currencyName()), target }) });
 }
@@ -440,6 +468,7 @@ class HorseRacingApp extends ApplicationV2 {
     if (s.phase === "racing" || s.phase === "results") {
       const key = `${s.seed}|${game.settings.get(MODULE_ID, "raceView")}`;
       if (this.raceKey !== key || force) this.#buildRace(s);   // выплаты к идущему забегу добавит #finale
+      else this.#setRate(rateOf(s));
     } else {
       this.#stopRace();
       if (this.race) dropSheets((n) => n.startsWith("side-") && !isPost(n));   // для портретов
@@ -571,13 +600,13 @@ class HorseRacingApp extends ApplicationV2 {
       this.betsBefore = s.bets.filter((b) => b.uid === game.user.id).length;
       sl.pick = []; redraw();
     });
-    act("open", gmOpenBets);
+    act("open", openBets);
     act("openall", () => emit({ type: "openApp" }));
-    act("cancel", gmCancelRace);
+    act("cancel", () => asGM("cancel"));
     act("give", gmGive);
     act("stable", () => this.#stable(s));
     st.querySelector("select[name=forced]")?.addEventListener("change", (e) => { this.forced = +e.target.value; });
-    act("start", () => gmStart(this.forced));
+    act("start", () => asGM("start", this.forced));
   }
 
   // ── конюшня мастера ─────────────────────────
@@ -623,7 +652,7 @@ class HorseRacingApp extends ApplicationV2 {
         horses = horses.map((h) => ({ ...h, speed: r(), stamina: r(), style: STYLES[Math.floor(Math.random() * 3)], coat: Object.keys(COATS)[Math.floor(Math.random() * 6)] })); draw();
       });
       b("close", close);
-      b("save", async () => { close(); await gmSaveStable(horses); });
+      b("save", async () => { close(); await asGM("stable", horses); });
     };
     draw();
   }
@@ -645,14 +674,14 @@ class HorseRacingApp extends ApplicationV2 {
     const H = s.field, token = this.buildToken;
     // время забега — от старта у мастера по часам сервера; на стыке прощаем пару секунд,
     // чтобы старт не пропал, а при смене вида забег продолжается с того же места
-    let t0 = this.race?.seed === s.seed ? this.race.t0 : null;
-    if (t0 == null) {
-      let elapsed = (game.time.serverTime - (s.startedAt ?? 0)) / 1000;
-      if (s.phase === "results") elapsed = Math.max(elapsed, race.T + 2);
-      else if (elapsed < 3) elapsed = 0;
-      t0 = performance.now() - elapsed * 1000;
+    const rate = rateOf(s);
+    if (this.race?.seed === s.seed) this.#setRate(rate);
+    else {
+      let t = raceTime(s);
+      if (s.phase === "results") t = Math.max(t, race.T + 2 * rate);
+      else if (t < 3) t = 0;
+      this.race = { race, seed: s.seed, rate, t0: performance.now() - t / rate * 1000 };
     }
-    this.race = { race, seed: s.seed, t0 };
     this.hud = null;
 
     const stage = this.stage; stage.innerHTML = "";
@@ -686,18 +715,21 @@ class HorseRacingApp extends ApplicationV2 {
     const mine = el("div", "hr2-mine", `<div class="hd">${T("Race.YourBets")}</div>` + (myBets.length
       ? myBets.map((b) => `<div data-id="${b.id}">${b.pick.map((p) => chip(H[p], p, "sm")).join("")}<span>${T("Bet." + b.type)} · ${b.amt} ${cur}</span><span class="res"></span></div>`).join("")
       : `<div class="hr2-dim">${T("Desk.NoBets")}</div>`));
-    const tools = el("div", "hr2-tools", `<button type="button" class="${view === "top" ? "on" : ""}" data-view="top"><i class="fa-solid fa-map"></i>${T("Race.Top")}</button><button type="button" class="${view === "side" ? "on" : ""}" data-view="side"><i class="fa-solid fa-video"></i>${T("Race.Side")}</button>`);
+    const tools = el("div", "hr2-tools", `<button type="button" class="${view === "top" ? "on" : ""}" data-view="top"><i class="fa-solid fa-map"></i>${T("Race.Top")}</button><button type="button" class="${view === "side" ? "on" : ""}" data-view="side"><i class="fa-solid fa-video"></i>${T("Race.Side")}</button>`
+      + (game.user.isGM && s.phase === "racing" ? `<button type="button" class="${s.fast ? "on" : ""}" data-act="fast" data-tooltip="${T("GM.FastHint")}"><i class="fa-solid fa-forward"></i>×2</button>` : ""));
+    const fast = tools.querySelector("[data-act=fast]");
+    fast?.addEventListener("click", () => asGM("fast", !this.rs.fast));
     tools.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", async () => { await game.settings.set(MODULE_ID, "raceView", b.dataset.view); this.refresh(); }));
     const B = el("div", "hr2-board", `<h3>${T("Race.Positions")} <span></span></h3>`);
     const rows = H.map((h, i) => { const r = el("div", "row" + (myBets.some((b) => b.pick.includes(i)) ? " me" : ""), `<span class="pl"></span>${chip(h, i)}<b>${esc(h.name)}</b><span class="gap"></span>`); B.append(r); return r; });
     hud.append(badge, top, mine, tools, B);
     const cells = rows.map((r) => ({ pl: r.querySelector(".pl"), gap: r.querySelector(".gap") }));
     const lapEl = B.querySelector("h3 span"), leftEl = badge.querySelector("span"), sayEl = top.querySelector(".hr2-say");
-    this.hud = { hud, top, mine, banner: false, done: false };
+    this.hud = { hud, top, mine, fast, banner: false, done: false };
     let boardAt = -Infinity;
     /** Таблица мест, круг, комментатор: десяти раз в секунду достаточно. */
     const updHud = (sv, t) => {
-      if (Math.abs(t - boardAt) < 0.1) return;
+      if (Math.abs(t - boardAt) < 0.1 * this.race.rate) return;
       boardAt = t;
       const tt = Math.min(t, race.T);
       const ord = [...sv.keys()].sort((a, b) => sv[b] - sv[a]);
@@ -722,11 +754,23 @@ class HorseRacingApp extends ApplicationV2 {
     else this.#raceTop(hud, race, H, sheets, frameAt, updHud);
   }
 
+  /** Время забега сейчас. Когда финишировал последний, ход плавно замедляется до обычного: лошади переходят на шаг. */
+  #now(now = performance.now()) {
+    const { race: { T }, t0, rate } = this.race, x = (now - t0) / 1000, over = x - T / rate;
+    return over < 0 ? x * rate : T + over + (rate - 1) * (1 - Math.exp(-over));
+  }
+  #setRate(rate) {
+    const r = this.race, t = this.#now();
+    if (r.rate !== rate && t < r.race.T) Object.assign(r, { rate, t0: performance.now() - t / rate * 1000 });
+    this.hud?.fast?.classList.toggle("on", this.rs.fast === true);
+  }
+
   /** Кто победил — сразу после финиша; выплаты — когда их посчитает мастер. */
   #finale(winner) {
     const hud = this.hud;
     if (!hud.banner) {
       hud.banner = true;
+      hud.fast?.remove();          // ускорять больше нечего
       hud.top.insertAdjacentHTML("beforeend", `<div class="hr2-banner">${T("Race.Winner", { h: esc(winner) })}</div>`);
     }
     if (!hud.done && this.rs.phase === "results" && this.rs.result) { hud.done = true; this.#results(this.rs); }
@@ -734,15 +778,15 @@ class HorseRacingApp extends ApplicationV2 {
 
   #loop(fn) {
     const { frames, dt } = this.race.race, calm = frames.length * dt + 1;
-    let drawn = performance.now();
+    let drawn = performance.now(), shown = this.#now(drawn);
     const step = () => {
       if (!this.stage.isConnected) return;
       this.raf = requestAnimationFrame(step);
-      const now = performance.now(), t = (now - this.race.t0) / 1000;
+      const now = performance.now(), t = this.#now(now);
       // забег кончился, лошади лишь дышат на месте — пятнадцати кадров в секунду довольно
       if (this.minimized || (t > calm && now - drawn < 66)) return;
-      const ticks = Math.min(6, (now - drawn) * 0.06);   // сколько кадров по 1/60 с прошло
-      drawn = now; fn(t, (k) => 1 - (1 - k) ** ticks);
+      const ticks = Math.min(6 * this.race.rate, Math.max(0, t - shown) * 60);   // сколько кадров забега по 1/60 с прошло
+      drawn = now; shown = t; fn(t, (k) => 1 - (1 - k) ** ticks);
     };
     this.raf = requestAnimationFrame(step);
   }
@@ -859,7 +903,7 @@ class HorseRacingApp extends ApplicationV2 {
       ${game.user.isGM ? `<div class="btns"><button type="button" data-act="stable"><i class="fa-solid fa-horse"></i>${T("GM.Stable")}</button><button type="button" class="g" data-act="open"><i class="fa-solid fa-coins"></i>${T("GM.OpenBets")}</button></div>` : ""}`);
     this.hud.hud.append(box);
     this.#portraits(box.querySelectorAll("canvas"), H, [3 * SHEET.side[0] + 60, 40, 300, 230]);
-    box.querySelector("[data-act=open]")?.addEventListener("click", gmOpenBets);
+    box.querySelector("[data-act=open]")?.addEventListener("click", openBets);
     box.querySelector("[data-act=stable]")?.addEventListener("click", () => this.#stable(getState()));
   }
 }

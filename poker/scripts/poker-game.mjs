@@ -233,10 +233,10 @@ export class PokerGame {
       if (toCall > 0) return;
       this.addLog(LF("P.LogCheck", { name: p.name }));
     } else {
-      if (amount < toCall && !allIn) return seatNotify(p, "P.TooSmall", { n: this._f(toCall) });
+      if (amount < toCall && !allIn) return seatNotify("P.TooSmall", { n: this._f(toCall) });
       const raise = r2(amount - toCall);
       if (raise > 0 && raise < S.minRaise && !allIn)
-        return seatNotify(p, "P.TooSmall", { n: this._f(r2(toCall + S.minRaise)) });
+        return seatNotify("P.TooSmall", { n: this._f(r2(toCall + S.minRaise)) });
       const paid = this._pay(p, amount);
       const isRaise = p.roundBet > S.currentBetLevel;
       if (isRaise) {

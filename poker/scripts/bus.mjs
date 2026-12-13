@@ -10,12 +10,15 @@ export const SOCKET_NAME = "module.burn-gambling";
 
 /**
  * Стол в мире один. game — движок, он есть только у ГМа-ведущего;
- * last — последнее известное состояние { kind, state } у каждого клиента;
+ * last — последнее известное состояние { kind, state, lead, tab, term } у каждого клиента:
+ *        lead — id ГМа-ведущего, tab — его вкладка, term — когда она взялась вести;
+ * asker — чей ход сейчас выполняет движок: id приславшего, null — сам ведущий;
  * apps — окна столов по виду игры. Функции заполняет main.mjs.
  */
 export const bus = {
   game: null,
   last: null,
+  asker: null,
   apps: {},
   lobby: null,
   emit() {},               // (action, data, [userId]?) — сообщение другим клиентам
@@ -53,9 +56,9 @@ export const activePlayers = () => game.users.filter(u => !u.isGM && u.active);
 export const gmSeat = (p) => !p?.userId || !game.users.get(p.userId)?.active;
 
 /** Отказ в ходе видит тот, кто ходил, а не ГМ, у которого крутится движок. */
-export function seatNotify(p, key, data = {}) {
-  if (gmSeat(p) || p.userId === game.user.id) ui.notifications?.warn(LF(key, data));
-  else bus.emit("NOTIFY", { key, data }, [p.userId]);
+export function seatNotify(key, data = {}) {
+  if (bus.asker) bus.emit("NOTIFY", { key, data }, [bus.asker]);
+  else ui.notifications?.warn(LF(key, data));
 }
 
 /**

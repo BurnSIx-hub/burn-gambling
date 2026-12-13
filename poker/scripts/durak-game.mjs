@@ -102,9 +102,9 @@ export class DurakGame {
     if (!S.table.length && playerIdx !== S.attackerIdx) return;
     const idx = cardIndex(p.hand, cardIdx, key, cardKey);
     const card = p.hand[idx]; if (!card) return;
-    if (S.table.length && !tableRanks(S).includes(card.rank)) return seatNotify(p, "DK.OnlySameRank");
+    if (S.table.length && !tableRanks(S).includes(card.rank)) return seatNotify("DK.OnlySameRank");
     const beaten = S.table.filter(t => t.defense).length;
-    if (S.table.length >= Math.min(6, S.players[S.defenderIdx].hand.length + beaten)) return seatNotify(p, "DK.TableFull");
+    if (S.table.length >= Math.min(6, S.players[S.defenderIdx].hand.length + beaten)) return seatNotify("DK.TableFull");
 
     p.hand.splice(idx, 1);
     bus.sound("put_card.mp3");
@@ -141,7 +141,7 @@ export class DurakGame {
     const idx = cardIndex(p.hand, cardIdx, key, cardKey);
     const card = p.hand[idx]; if (!card) return;
     if (!canBeat(slot.attack, card, S.trump.suit))
-      return seatNotify(p, "DK.CantBeat", { a: cardKey(slot.attack), d: cardKey(card) });
+      return seatNotify("DK.CantBeat", { a: cardKey(slot.attack), d: cardKey(card) });
 
     p.hand.splice(idx, 1);
     bus.sound("put_card.mp3");
