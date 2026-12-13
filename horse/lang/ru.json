@@ -31,7 +31,7 @@
   "HORSERACING.Desk.Horses": "лошадей: {n} · полтора круга",
   "HORSERACING.Desk.Runners": "Участники",
   "HORSERACING.Desk.ClickOdds": "нажмите на коэффициент, чтобы добавить в купон",
-  "HORSERACING.Desk.WaitOpen": "мастер ещё не открыл ставки",
+  "HORSERACING.Desk.WaitOpen": "Мастер ещё не открыл ставки",
   "HORSERACING.Desk.Horse": "Лошадь",
   "HORSERACING.Desk.Speed": "Скорость",
   "HORSERACING.Desk.Stamina": "Выносливость",
@@ -82,7 +82,7 @@
   "HORSERACING.Give.Confirm": "Выдать",
   "HORSERACING.Give.Cancel": "Отмена",
 
-  "HORSERACING.Notif.NoGM": "Ведущего нет в игре: ставку некому принять",
+  "HORSERACING.Notif.NoGM": "Мастера нет в игре, поэтому ставку некому принять",
   "HORSERACING.Notif.NotEnough": "Недостаточно средств!",
   "HORSERACING.Notif.BetAccepted": "Ставка принята!",
   "HORSERACING.Notif.Odds": "Считаю коэффициенты…",

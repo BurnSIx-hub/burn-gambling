@@ -97,7 +97,7 @@
   "POKER.P.HistWinner": "Winner",
   "POKER.P.HistCombo": "Combo",
   "POKER.P.SetupTitle": "⚜ Players at the table ⚜",
-  "POKER.P.SetupHint2": "Pick characters · Assign players (empty slot = NPC)",
+  "POKER.P.SetupHint2": "Pick characters and assign players. The GM plays any character without a player.",
   "POKER.P.SetupHint3": "The stakes mode is set in the module settings (⚙)",
   "POKER.P.SmallBlindLabel": "🎯 Small blind 💎:",
   "POKER.P.BigBlindLabel": "Big blind 💎:",
