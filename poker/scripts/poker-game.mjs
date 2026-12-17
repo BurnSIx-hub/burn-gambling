@@ -117,6 +117,7 @@ export class PokerGame {
     if (S.phase !== "showdown") return;
     S.phase = "dealing";               // второй клик «Ещё кон» сюда уже не войдёт
     await this._saved;                 // итоги прошлого кона должны лечь на листы
+    if (this.S !== S) return;          // пока ждали, ГМ начал новую игру
     S.roundNum++;
     S.deck = buildDeck();
     S.community = []; S.pot = 0; S.resultBanner = "";

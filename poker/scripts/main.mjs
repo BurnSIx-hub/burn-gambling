@@ -110,8 +110,12 @@ bus.request = (kind, method, data) => {
   else ui.notifications.warn(L("Table.NoGM"));
 };
 
+// Номера мест, карт и ячеек — только целые: hand["length"] тоже «карта»
+const INDEX_KEYS = ["playerIdx", "cardIdx", "tableIdx", "targetIdx"];
+
 function onRequest({ kind, method, data = {} }, sender) {
   if (!bus.game || bus.game.constructor.KIND !== kind) return;
+  if (!data || typeof data !== "object" || INDEX_KEYS.some(k => k in data && !Number.isInteger(data[k]))) return;
   const access = Object.hasOwn(TABLES[kind].methods, method) ? TABLES[kind].methods[method] : null;
   if (!access) return;
   // Игрок ходит только за своё место, а раздаёт и вскрывает только ГМ

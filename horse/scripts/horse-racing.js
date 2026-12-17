@@ -247,7 +247,9 @@ function scheduleResolve() {
   clearTimeout(resolveTimer);
   const s = getState();
   if (s.phase !== "racing") return;
-  const wait = Math.max(0, (s.T - raceTime(s)) / rateOf(s) * 1000 + 800);
+  // Часы сервера идут от запуска мира: после перезапуска старт «в будущем» — забег давно кончился
+  const t = raceTime(s);
+  const wait = t < -10 ? 0 : Math.max(0, (s.T - t) / rateOf(s) * 1000 + 800);
   resolveTimer = setTimeout(gmResolve, wait);
 }
 
