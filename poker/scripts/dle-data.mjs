@@ -6,11 +6,14 @@
 // Всё здесь работает только у ГМа, который ведёт партию.
 // ============================================================
 
-import { MODULE_ID, L, shuffle } from "./bus.mjs";
+import { MODULE_ID, L, LF, shuffle } from "./bus.mjs";
 import { offThread } from "./thumb.mjs";
 import { randomInt } from "../../scripts/rand.mjs";
 
 /** tries — сколько попыток у игрока. */
+/** Строка с номером попытки; по-русски «со 2-й», а не «с 2-й». */
+export const nth = (key, data) => LF(key, data).replace(/(?<!\p{L})([Сс]) 2-й/gu, "$1о 2-й");
+
 export const MODES = {
   classic: { icon: "🐉", name: "DleClassic", tries: 10 },
   splash:  { icon: "🖼", name: "DleSplash",  tries: 6 },

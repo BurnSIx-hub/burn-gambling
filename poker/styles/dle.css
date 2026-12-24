@@ -105,6 +105,8 @@
 .dle .dle-rows:not(.wide) .dle-who :is(img,.dle-nopic){width:40px;height:40px;}
 .dle .dle-tile{justify-content:center;gap:6px;padding:9px 13px;font-size:15px;line-height:1.1;text-align:center;color:#fff3d8;text-shadow:0 1px 2px #000,0 0 3px #0008;background:var(--t) center/100% 100%;}
 .dle .dle-tile.long{padding:9px 11px;font-size:12.5px;line-height:1.08;}
+.dle .dle-tile.tight{gap:3px;padding:9px;font-size:13px;}
+.dle .dle-tile.tight > i{font-size:14px;}
 .dle .dle-tile.yes{--t:url('../assets/dle/tile-yes.webp');}
 .dle .dle-tile.near{--t:url('../assets/dle/tile-near.webp');}
 .dle .dle-tile.no{--t:url('../assets/dle/tile-no.webp');}
@@ -116,9 +118,15 @@
 /* пустые гнёзда, отстроченные по сукну */
 .dle .dle-free i{min-height:58px;border-radius:7px;background:rgba(0,0,0,.17);box-shadow:inset 2px 3px 5px rgba(0,0,0,.45);outline:1.5px dashed rgba(217,181,106,.34);outline-offset:-5px;}
 .dle .dle-first{padding:8px 4px 6px;font-size:16px;line-height:1.4;color:#efe3c8;text-shadow:0 1px 2px #000;}
-.dle .dle-legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px;font-size:15px;}
-.dle .dle-legend span{display:flex;align-items:center;gap:6px;}
-.dle .dle-legend .dle-bead{width:20px;height:20px;}
+.dle .dle-legend{position:relative;flex:none;align-self:center;max-width:calc(100% - 14px);margin:4px 0 6px;padding:4px 18px 6px;border:12px solid transparent;border-image:url('../assets/dle/leather.webp') 30 fill/12px stretch;filter:var(--sh);text-align:center;color:#efe3c8;text-shadow:0 1px 2px #000;}
+.dle .dle-legend > b{font-size:16px;font-weight:600;color:#ffe2a0;}
+.dle .dle-legend > div{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 24px;margin-top:8px;}
+.dle .dle-legend span{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:58px;font-size:14px;line-height:1.1;}
+.dle .dle-legend .dle-bead{width:32px;height:32px;display:grid;place-items:center;}
+.dle .dle-legend .dle-bead i{font-size:16px;color:#fff3d8;}
+#poker-root.dle :is(.dle-x,.dle-q){min-height:0;width:26px;height:26px;padding:0;border:0;border-image:none;border-radius:50%;display:grid;place-items:center;font-size:18px;line-height:1;color:#ffe2a0;background:#5c1410;box-shadow:0 0 0 1px #d9b56a88;filter:none;}
+#poker-root.dle .dle-x{position:absolute;right:-6px;top:-6px;}
+#poker-root.dle .dle-q{position:absolute;left:2px;top:0;width:22px;height:22px;font-size:15px;}
 .dle .dle-bead{display:block;background:var(--b) center/100% 100%;}
 .dle .dle-bead.yes{--b:url('../assets/dle/bead-yes.webp');}
 .dle .dle-bead.near{--b:url('../assets/dle/bead-near.webp');}
@@ -222,6 +230,8 @@
   .dle .wide .dle-who :is(img,.dle-nopic){width:32px;height:32px;}
   .dle .wide .dle-tile{padding:4px 8px;gap:3px;overflow-wrap:anywhere;hyphens:auto;}
   .dle .wide .dle-tile.long{padding:9px 8px;font-size:10.5px;line-height:1.05;}
+  .dle .wide .dle-tile.tight{padding:4px 6px;gap:2px;font-size:10.5px;overflow-wrap:normal;}
+  .dle .wide .dle-tile.tight > i{font-size:12px;}
   .dle .dle-cols i{display:none;}
   .dle .dle-look{height:190px;}
   .dle .dle-look .dle-card{width:124px !important;height:172px !important;}

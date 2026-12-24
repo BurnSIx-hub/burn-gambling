@@ -34,6 +34,7 @@ export class PokerSettings {
     game.settings.register(MODULE_ID, "uiFont", { scope: "client", config: false, type: String, default: "Caveat" });
     game.settings.register(MODULE_ID, "cardSkin", { scope: "client", config: false, type: String, default: "classic", onChange: redrawTables });
     game.settings.register(MODULE_ID, "animateBacks", { scope: "client", config: false, type: Boolean, default: true, onChange: redrawTables });
+    game.settings.register(MODULE_ID, "dleLegend", { scope: "client", config: false, type: Boolean, default: true, onChange: redrawTables });
     // Сукно круглого стола: зелёное или бордо (видят все, меняет ГМ)
     game.settings.register(MODULE_ID, "tableFelt", { scope: "world", config: false, type: String, default: "green", onChange: redrawTables });
     // ── Stakes (poker & blackjack): toy chips by default ──────

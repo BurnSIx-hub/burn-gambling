@@ -7,7 +7,7 @@
 
 import { MODULE_ID, bus, L, LF, r2, seatNotify } from "./bus.mjs";
 import { getStakesConfig, isCurrencyMode, getActorFunds, startingFunds, settleFunds, splitAmount, toUnit, fmt } from "./currency.mjs";
-import { MODES, makeRiddle, tile, guessHasAbility } from "./dle-data.mjs";
+import { MODES, makeRiddle, nth, tile, guessHasAbility } from "./dle-data.mjs";
 
 const dleInitialState = () => ({
   phase: "setup",          // setup | prep | loading | playing | result
@@ -115,7 +115,7 @@ export class DleGame {
     p.rows.unshift({ id, name: g.name, img: S.mode === "splash" ? "" : g.img, tiles, hit });
     if (hit) {
       p.found = p.done = true;
-      this.log(LF("DLE.LogFound", { name: p.name, n: p.misses + 1 }));
+      this.log(nth("DLE.LogFound", { name: p.name, n: p.misses + 1 }));
     } else {
       p.misses++;
       this.log(LF("DLE.LogMiss", { name: p.name, n: p.misses, of: S.tries }));
@@ -137,7 +137,7 @@ export class DleGame {
   finishRound() {
     const S = this.S;
     if (S.phase !== "playing") return;
-    for (const p of S.players) if (!p.done) { p.done = true; p.result = L("DLE.TooLate"); }
+    for (const p of S.players) if (!p.done) { p.done = true; p.result = L("DLE.Unsolved"); }
     this._sweep();
   }
 
@@ -152,7 +152,7 @@ export class DleGame {
         const k = winners.indexOf(p), net = r2((k < 0 ? 0 : shares[k]) - S.ante);
         p.platinum = r2(p.platinum + net);
         nets.push({ actorId: p.actorId, net });
-        if (k < 0) { if (p.found) p.result = LF("DLE.FoundAt", { n: p.misses + 1 }); continue; }
+        if (k < 0) { if (p.found) p.result = nth("DLE.FoundAt", { n: p.misses + 1 }); continue; }
         p.isWinner = true;
         p.result = S.pot > 0 ? LF("DLE.WinPot", { n: this._f(shares[k]) }) : L("DLE.Win");
         this.log(LF("DLE.LogWin", { name: p.name, n: this._f(shares[k]) }));

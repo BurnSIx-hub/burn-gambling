@@ -4,12 +4,12 @@
 // Предметы (плитки, рама, свиток, сургуч) — assets/dle, рисованы в Blender.
 // ============================================================
 
-import { bus, L, LF, esc, gmSeat, parseAmount } from "./bus.mjs";
+import { MODULE_ID, bus, L, LF, esc, gmSeat, parseAmount } from "./bus.mjs";
 import { TableApp } from "./table-app.mjs";
 import { fmt, isCurrencyMode } from "./currency.mjs";
 import { actorImg, feltKey } from "./table-stage.mjs";
 import { PokerSettings } from "./poker-settings.mjs";
-import { MODES } from "./dle-data.mjs";
+import { MODES, nth } from "./dle-data.mjs";
 import { clueFor } from "./dle-view.mjs";
 import { thumbAttrs, fillVisibleThumbs } from "./thumb.mjs";
 
@@ -36,6 +36,7 @@ export class DleApp extends TableApp {
   _pool = null;          // { key, list }: из кого выбирать; приходит от ведущего один раз за загадку
   _asked = null;         // { key, timer }: список запрошен и ещё не пришёл
   _pick = 0;             // подсвеченная строка списка
+  _joke = null;          // шутка на загрузку: выпадает один раз на загадку
   _shown = null;         // сколько догадок уже показано: новая плитка переворачивается один раз
 
   setPool({ key, list }) {
@@ -69,12 +70,18 @@ export class DleApp extends TableApp {
       root.dataset.dle = "1";
       root.addEventListener("error", (e) => { if (e.target.tagName === "IMG") e.target.outerHTML = pic("", 0, e.target.className); }, true);
     }
+    if (S.phase !== "loading") this._joke = null;
     if (S.phase === "prep") {
       root.innerHTML = this._prepHTML(S);
       if (game.user.isGM) this._bindPrep(root);
       return;
     }
-    if (S.phase === "loading") { root.innerHTML = this._shell(S, `<div class="dle-wait">${this._back()}<span>${L("DLE.Loading")}</span></div>`); return; }
+    if (S.phase === "loading") {
+      const jokes = L(`DLE.Load_${S.mode}`).split("|");
+      this._joke ??= jokes[Math.floor(Math.random() * jokes.length)];
+      root.innerHTML = this._shell(S, `<div class="dle-wait">${this._back()}<span>${this._joke}</span></div>`);
+      return;
+    }
     const mine = this._mySeats(S), idx = mine.includes(this._seat) ? this._seat : mine[0] ?? -1;
     this._seat = idx;
     root.innerHTML = this._shell(S, this._boardHTML(S, idx, mine), this._rivalsHTML(S, idx), this._footHTML(S));
@@ -97,7 +104,7 @@ export class DleApp extends TableApp {
   _shell(S, body, side = "", foot = "") {
     const m = MODES[S.mode];
     return `<div class="dle-head">
-        <div><h2>${L(`Game.${m.name}`)}</h2><p>${L(`Game.${m.name}Desc`)}</p></div>
+        <div><h2>${L(`Game.${m.name}`)}</h2>${S.mode === "classic" ? "" : `<p>${L(`Game.${m.name}Desc`)}</p>`}</div>
         ${S.phase === "playing" && S.pot > 0 ? this._potHTML(S) : ""}
       </div>
       <div class="dle-body${side ? "" : " solo"}"><section class="dle-main">${body}</section>${side ? `<aside class="dle-side">${side}</aside>` : ""}</div>
@@ -124,7 +131,7 @@ export class DleApp extends TableApp {
     const unit = isCurrencyMode(S.stakes) ? L(`Cur.${S.stakes.key}`) : "";
     return this._shell(S, `<div class="dle-prep">
       <div class="dle-modes">${modes}</div>
-      <p class="dle-note">${L(`DLE.Prep_${S.mode}`)}</p>
+      <p class="dle-note">${L(`DLE.Prep_${S.mode}`)}<br>${L("DLE.Prep_bank")}</p>
       ${gm ? `<div class="dle-start"><label><img src="modules/burn-gambling/poker/assets/table/coin.webp" alt="">${L("DLE.Ante")}
           <input type="text" id="dle-ante" data-keep="ante" inputmode="numeric" value="${S.ante}">${unit}</label>
         <button type="button" id="dle-begin" class="g">${L("DLE.Begin")}</button></div>` : `<p class="dle-soon">${L("DLE.WaitPrep")}</p>`}
@@ -146,7 +153,7 @@ export class DleApp extends TableApp {
     const over = S.phase === "result", p = S.players[idx], classic = S.mode === "classic";
     const tabs = mine.length > 1 ? `<div class="dle-tabs">${mine.map(i => `<button type="button" class="dle-tab${i === idx ? " on" : ""}" data-seat="${i}">${esc(S.players[i].name)}</button>`).join("")}</div>` : "";
     const plays = p && !p.sittingOut, clue = plays ? p.clue ?? clueFor(S, p) ?? {} : {};
-    const riddle = over ? this._revealHTML(S) : this._riddleHTML(S, p, clue, plays);
+    const riddle = over ? this._revealHTML(S, p) : this._riddleHTML(S, p, clue, plays);
     const mood = !p ? L("DLE.Watching") : p.sittingOut ? L("DLE.SitOut") : "";
     const ask = over ? "" : mood ? `<div class="dle-say">${mood}</div>` : this._askHTML(S, p, idx);
     const rows = plays ? this._rowsHTML(S, p) : "";
@@ -155,8 +162,20 @@ export class DleApp extends TableApp {
       : `${tabs}<div class="dle-duo"><div class="dle-riddle">${riddle}</div><div class="dle-desk">${ask}${rows}</div></div>`;
   }
 
+  /** Возглас на верный ответ: по кону и попытке, чтобы не менялся при перерисовке. */
+  _cheer(S, p) {
+    const cheers = L("DLE.Cheers").split("|");
+    return p.misses ? nth("DLE.YouFound", { cheer: cheers[(S.roundNum + p.misses) % cheers.length], n: p.misses + 1 }) : L("DLE.OneShot");
+  }
+
+  /** Попытки ещё были, но соперника уже не догнать: говорим почему. */
+  _lateWhy(S, p) {
+    const best = Math.min(...S.players.filter(q => q.found).map(q => q.misses));
+    return p && !p.found && p.misses < S.tries && p.misses > best ? nth("DLE.LateWhy", { n: best + 1 }) : "";
+  }
+
   _askHTML(S, p, idx) {
-    if (p.done) return `<div class="dle-say${p.found ? " good" : ""}">${p.found ? LF("DLE.YouFound", { n: p.misses + 1 }) : esc(p.result)}<small>${L("DLE.WaitOthers")}</small></div>`;
+    if (p.done) return `<div class="dle-say${p.found ? " good" : ""}">${p.found ? this._cheer(S, p) : esc(p.result)}<small>${this._lateWhy(S, p) || L("DLE.WaitOthers")}</small></div>`;
     const ready = this._poolOf(S);
     return `<div class="dle-ask">
       <input type="text" id="dle-guess" data-keep="guess-${idx}" autocomplete="off" spellcheck="false" placeholder="${ready ? L(`DLE.Ask_${S.mode}`) : "…"}" ${ready ? "" : "disabled"}>
@@ -195,28 +214,29 @@ export class DleApp extends TableApp {
     const wide = S.cols.length > 0, cells = wide ? S.cols.length : 1;
     const rows = p.rows.map((r, i) => {
       const who = `<div class="dle-who">${r.img ? pic(r.img) : ""}<span>${nameHTML(r.name)}</span></div>`;
-      const tiles = r.tiles.map((t, k) => `<div class="dle-tile ${TILE[t.t] ?? "no"}${t.v?.length > 30 ? " long" : ""}" style="--i:${k}"><span>${t.v === undefined ? `<i class="fa-solid ${r.hit ? "fa-check" : "fa-xmark"}"></i>` : esc(t.v)}</span>${t.a ? `<i class="fa-solid fa-arrow-${t.a}" data-tooltip="${L(t.a === "up" ? "DLE.Up" : "DLE.Down")}"></i>` : ""}</div>`).join("");
+      const tiles = r.tiles.map((t, k) => `<div class="dle-tile ${TILE[t.t] ?? "no"}${t.v?.length > 30 ? " long" : t.a && t.v?.length > 9 ? " tight" : ""}" style="--i:${k}"><span>${t.v === undefined ? `<i class="fa-solid ${r.hit ? "fa-check" : "fa-xmark"}"></i>` : esc(t.v)}</span>${t.a ? `<i class="fa-solid fa-arrow-${t.a}" data-tooltip="${L(t.a === "up" ? "DLE.Up" : "DLE.Down")}"></i>` : ""}</div>`).join("");
       return `<div class="dle-row${r.hit ? " hit" : ""}" data-n="${p.rows.length - i}">${who}${tiles}</div>`;
     }).join("");
-    const head = wide ? `<div class="dle-cols"><div></div>${S.cols.map(c => `<div><i class="fa-solid ${COL[c]}"></i> ${L(`DLE.Col_${c}`)}</div>`).join("")}</div>` : "";
+    const legend = wide && S.phase === "playing", open = game.settings.get(MODULE_ID, "dleLegend");
+    const head = wide ? `<div class="dle-cols"><div>${legend && !open ? `<button type="button" class="dle-q" data-legend="1" data-tooltip="${L("DLE.Legend")}" aria-label="${L("DLE.Legend")}">?</button>` : ""}</div>${S.cols.map(c => `<div><i class="fa-solid ${COL[c]}"></i> ${L(`DLE.Col_${c}`)}</div>`).join("")}</div>` : "";
     const left = p.done || S.phase === "result" ? 0 : S.tries - p.rows.length;
-    const first = !p.rows.length && left ? `<div class="dle-first"><span>${L(`DLE.Empty_${S.mode}`)}</span>${this._legendHTML(S)}</div>` : "";
-    return `<div class="dle-rows${wide ? " wide" : ""}" style="--n:${cells}">${head}${rows}${first}${rep(left, `<div class="dle-row dle-free">${rep(cells + 1, "<i></i>")}</div>`)}</div>`;
+    const first = !p.rows.length && left ? `<div class="dle-first">${L(`DLE.Empty_${S.mode}`)}</div>` : "";
+    return `<div class="dle-rows${wide ? " wide" : ""}" style="--n:${cells}">${head}${rows}${first}${legend && open ? this._legendHTML() : ""}${rep(left, `<div class="dle-row dle-free">${rep(cells + 1, "<i></i>")}</div>`)}</div>`;
   }
 
-  /** Что значат цвета плиток. */
-  _legendHTML(S) {
-    if (S.mode !== "classic") return "";
-    return `<div class="dle-legend">${[["yes", "Yes"], ["near", "Near"], ["no", "No"]].map(([c, k]) =>
-      `<span><i class="dle-bead ${c}"></i>${L(`DLE.Tile${k}`)}</span>`).join("")}<span><i class="fa-solid fa-arrow-up"></i>${L("DLE.TileArrow")}</span></div>`;
+  /** Что значат цвета плиток; крестик прячет плашку, знак вопроса над догадками возвращает. */
+  _legendHTML() {
+    const items = [["yes", "Yes"], ["near", "Near"], ["no", "No"], ["no", "Up", "up"], ["no", "Down", "down"]];
+    return `<div class="dle-legend"><button type="button" class="dle-x" data-legend="" data-tooltip="${L("DLE.Close")}" aria-label="${L("DLE.Close")}">×</button><b>${L("DLE.Legend")}</b>
+      <div>${items.map(([c, k, a]) => `<span><i class="dle-bead ${c}">${a ? `<i class="fa-solid fa-arrow-${a}"></i>` : ""}</i>${L(`DLE.Tile${k}`)}</span>`).join("")}</div></div>`;
   }
 
   /** Ответ: карта перевёрнута, картина открыта целиком, свиток назвал хозяина. */
-  _revealHTML(S) {
+  _revealHTML(S, p) {
     const r = S.reveal ?? { name: S.secret?.name, img: S.secret?.img, ability: S.secret?.ability?.name };
-    const win = S.players.filter(p => p.isWinner).map(p => p.name);
+    const win = S.players.filter(q => q.isWinner).map(q => q.name), late = this._lateWhy(S, p);
     const text = `<div class="dle-answer"><small>${L("DLE.Answer")}</small><h3>${nameHTML(r.name ?? "")}</h3>${r.ability ? `<p>${esc(r.ability)}</p>` : ""}
-      <p class="dle-winners${win.length ? "" : " none"}">${win.length ? `<i class="fa-solid fa-crown"></i> ${esc(win.join(", "))}` : L("DLE.Nobody")}</p></div>`;
+      <p class="dle-winners${win.length ? "" : " none"}">${win.length ? `<i class="fa-solid fa-crown"></i> ${esc(win.join(", "))}` : L("DLE.Nobody")}</p>${late ? `<p>${late}</p>` : ""}</div>`;
     if (S.mode === "classic") return `<div class="dle-card open">${pic(r.img, 400)}</div>${text}`;
     return `<div class="dle-frame full">${pic(r.img, 800)}</div>${text}`;
   }
@@ -225,7 +245,7 @@ export class DleApp extends TableApp {
   _rivalsHTML(S, idx) {
     const seats = S.players.map((p, i) => {
       const grid = [...p.rows].reverse().map(r => `<div>${r.tiles.map(t => `<i class="dle-bead ${TILE[t.t] ?? "no"}"></i>`).join("")}</div>`).join("");
-      const state = p.result || (p.found ? LF("DLE.FoundAt", { n: p.misses + 1 }) : LF("DLE.Left", { n: S.tries - p.misses }));
+      const state = p.result || (p.found ? nth("DLE.FoundAt", { n: p.misses + 1 }) : LF("DLE.Left", { n: S.tries - p.misses }));
       return `<div class="dle-rival${i === idx ? " me" : ""}${p.isWinner ? " winner" : ""}${p.sittingOut ? " out" : ""}">
         <div class="dle-face">${pic(actorImg(p.actorId), 160)}</div>
         <div class="dle-seat"><b>${esc(p.name)}</b><span class="dle-gold">${fmt(p.platinum, S.stakes)}</span>
@@ -246,6 +266,14 @@ export class DleApp extends TableApp {
 
   _bindBoard(root, S, idx) {
     root.querySelectorAll(".dle-tab").forEach(b => b.addEventListener("click", () => { this._seat = Number(b.dataset.seat); this._pick = 0; this.draw(); }));
+    const legend = root.querySelector("[data-legend]");
+    legend?.addEventListener("mousedown", (ev) => ev.preventDefault());      // курсор остаётся в поле с догадкой
+    legend?.addEventListener("click", async (ev) => {
+      const keys = ev.detail === 0;                                          // нажато с клавиатуры
+      await game.settings.set(MODULE_ID, "dleLegend", !!legend.dataset.legend);
+      root.querySelector(".dle-legend")?.scrollIntoView({ block: "nearest" });
+      if (keys) root.querySelector("[data-legend]")?.focus();
+    });
     this._on(root, "#dle-stop", "finishRound");
     this._on(root, "#dle-prep", "toPrep");
     this._on(root, "#dle-again", "begin");
