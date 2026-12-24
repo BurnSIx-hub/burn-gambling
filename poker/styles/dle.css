@@ -1,0 +1,232 @@
+/* 🔥 Gambling — «Угадай, кто»: игровой стол с сукном, плитки, рама, свиток, соседи.
+   Предметы — assets/dle (Blender, tools/dle); тени у всех падают вправо вниз. */
+#poker-root.dle{--ink:#2b190a;--gold:#f0cf86;--sh:drop-shadow(4px 6px 4px rgba(0,0,0,.55));
+  position:relative;display:flex;flex-direction:column;gap:10px;padding:50px 54px 46px;isolation:isolate;
+  background:radial-gradient(ellipse 75% 70% at 38% 34%,rgba(255,205,130,.13),transparent 70%),radial-gradient(ellipse 80% 80% at 50% 50%,transparent 55%,rgba(0,0,0,.55)),url('../assets/dle/felt-green.webp') 0 0/420px;}
+#poker-root.dle.bordo{background-image:radial-gradient(ellipse 75% 70% at 38% 34%,rgba(255,190,120,.12),transparent 70%),radial-gradient(ellipse 80% 80% at 50% 50%,transparent 55%,rgba(0,0,0,.55)),url('../assets/dle/felt-bordo.webp');}
+/* борт стола и его тень на сукне */
+#poker-root.dle::before{content:"";position:absolute;inset:0;z-index:20;pointer-events:none;border:76px solid transparent;border-image:url('../assets/dle/rim.webp') 132/76px stretch;}
+#poker-root.dle::after{content:"";position:absolute;inset:36px;z-index:-1;pointer-events:none;box-shadow:inset 9px 11px 14px rgba(0,0,0,.6);}
+#poker-root.dle :is(h2,h3,p){margin:0;border:0;}
+#poker-root.dle img{border:0;max-width:none;}
+#poker-root.dle [hidden]{display:none !important;}
+#poker-root.dle button{font-family:Signika,sans-serif;font-size:15px;letter-spacing:0;width:auto;height:auto;min-height:42px;line-height:1.15;padding:4px 14px;border:9px solid transparent;border-image:url('../assets/dle/button.webp') 20 fill/9px stretch;background:none;color:#ead9b8;text-shadow:0 1px 2px #000;box-shadow:none;filter:var(--sh);animation:none;}
+#poker-root.dle button:hover{filter:var(--sh) brightness(1.22);transform:none;}
+#poker-root.dle button.g{color:#ffe2a0;font-weight:600;}
+#poker-root.dle button:focus-visible{outline:2px solid var(--gold);outline-offset:-3px;}
+
+.dle .dle-head{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:58px;}
+.dle .dle-head h2{font-family:'Modesto Condensed',Signika,serif;font-size:38px;line-height:1;color:#e9c67c;text-shadow:0 2px 1px #0009,0 0 1px #000;}
+.dle .dle-head p{font-size:15px;color:#e2d8c0;text-shadow:0 1px 2px #000;margin-top:4px;}
+.dle .dle-pot{flex:none;display:flex;align-items:center;gap:12px;margin-right:22px;}
+.dle .dle-pot b{font-family:'Modesto Condensed',Signika,serif;font-size:34px;line-height:1;font-weight:700;color:#ffe2a0;text-shadow:0 2px 2px #000,0 0 6px #000;white-space:nowrap;}
+.dle .dle-coins{position:relative;width:104px;height:64px;}
+.dle .dle-coins i{position:absolute;width:30px;height:30px;background:url('../assets/table/coin.webp') center/100% 100%;filter:drop-shadow(2px 3px 1.5px rgba(0,0,0,.6));}
+
+.dle .dle-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 268px;gap:22px;}
+.dle .dle-body.solo{grid-template-columns:minmax(0,1fr);}
+.dle .dle-main{min-height:0;display:flex;flex-direction:column;gap:10px;}
+.dle .dle-foot{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-height:42px;}
+.dle .dle-last{margin-right:auto;font-size:14px;color:#e2d8c0;text-shadow:0 1px 2px #000;}
+#poker-root.dle .dle-foot .hint{font-family:Signika,sans-serif;font-size:14px;color:#d3c8b0;}
+.dle .dle-wait{margin:auto;display:flex;flex-direction:column;align-items:center;gap:18px;font-size:19px;color:#ead9b8;text-shadow:0 1px 2px #000;}
+
+/* ── загадка ── */
+.dle .dle-top{display:flex;gap:22px;align-items:center;}
+/* тень коробкой, а не фильтром: рубашка движется, и фильтр пересчитывался бы каждый кадр */
+.dle .dle-card{position:relative;flex:none;width:116px;height:162px;border-radius:7px;box-shadow:5px 8px 8px rgba(0,0,0,.55);rotate:-3deg;}
+#poker-root.dle .dle-card .poker-card.back{width:100%;height:100%;margin:0;border-radius:7px;}
+.dle .dle-card > b{position:absolute;inset:0;display:grid;place-items:center;font-family:'Modesto Condensed',Signika,serif;font-size:92px;line-height:1;color:#ffe2a0;text-shadow:0 3px 3px #000,0 0 12px #000;}
+.dle .dle-card.open{width:150px;height:206px;padding:9px;background:url('../assets/table/card-face.webp') center/100% 100%;border-radius:7px;animation:dle-turn .55s .15s backwards;}
+.dle .dle-card.open :is(img,.dle-nopic){display:block;width:100%;height:100%;object-fit:contain;border-radius:3px;background:radial-gradient(#5a4327,#23170c);}
+@keyframes dle-turn{from{transform:perspective(700px) rotateY(90deg);}to{transform:none;}}
+.dle .dle-frame{position:relative;width:min(100%,460px);aspect-ratio:1;margin:0 auto;filter:drop-shadow(7px 11px 7px rgba(0,0,0,.6));}
+.dle .dle-frame::after{content:"";position:absolute;inset:0;background:url('../assets/dle/frame.webp') center/100% 100%;pointer-events:none;}
+.dle .dle-frame > *{position:absolute;inset:12.5%;width:75%;height:75%;object-fit:cover;background:#1a120c;box-shadow:inset 0 0 0 1px #000;}
+.dle .dle-frame::before{content:"";position:absolute;inset:12.5%;z-index:1;pointer-events:none;box-shadow:inset 6px 8px 10px rgba(0,0,0,.65);}
+.dle .dle-frame.full{width:min(100%,368px);}
+.dle .dle-frame.full > *{object-fit:contain;background:radial-gradient(#5a4327,#1f140b);animation:dle-show .7s backwards;}
+@keyframes dle-show{from{opacity:0;}}
+.dle .dle-frame > span{display:grid;place-items:center;font-family:'Modesto Condensed',serif;font-size:90px;color:#6b5030;}
+.dle .dle-bezel{position:relative;flex:none;width:104px;height:104px;filter:var(--sh);}
+.dle .dle-bezel img{position:absolute;inset:11%;width:78%;height:78%;object-fit:cover;border-radius:6px;}
+.dle .dle-bezel::after{content:"";position:absolute;inset:0;background:url('../assets/dle/bezel.webp') center/100% 100%;}
+/* свиток */
+.dle .dle-scroll{position:relative;width:100%;min-height:440px;max-height:100%;display:flex;flex-direction:column;align-items:center;gap:12px;border:solid transparent;border-width:36px 34px;padding:20px 22px;
+  border-image:url('../assets/dle/scroll.webp') 64 60 fill/36px 34px stretch;filter:drop-shadow(6px 9px 6px rgba(0,0,0,.6));color:var(--ink);text-align:center;}
+.dle .dle-scroll h3{font-family:'Modesto Condensed',Signika,serif;font-size:34px;line-height:1;color:#5c1410;}
+.dle .dle-scroll p{font-size:16px;line-height:1.45;text-align:left;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#7a5227 transparent;color:var(--ink);}
+.dle .dle-scroll .dle-kind{flex:none;text-align:center;font-weight:600;}
+.dle .dle-hush{position:relative;width:100%;display:flex;flex-direction:column;gap:9px;padding:14px 0;}
+.dle .dle-hush.one{width:60%;}
+.dle .dle-scroll s{display:block;height:9px;border-radius:5px;background:#4a2f16;opacity:.26;}
+.dle .dle-hush s:nth-of-type(2n){width:92%;}
+.dle .dle-hush s:nth-of-type(4){width:64%;}
+.dle .dle-hush .dle-seal{position:absolute;left:50%;top:50%;translate:-50% -50%;}
+.dle .dle-seal{flex:none;width:58px;height:58px;display:grid;place-items:center;background:url('../assets/dle/seal.webp') center/100% 100%;filter:drop-shadow(2px 4px 2px rgba(0,0,0,.5));font-family:'Modesto Condensed',Signika,serif;font-size:27px;font-weight:700;line-height:1;color:#ffd9bd;text-shadow:0 -1px 1px #3a0505,0 1px 1px #0006;}
+
+/* ── ввод: полоска пергамента ── */
+.dle .dle-desk{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px;}
+.dle .dle-ask{position:relative;z-index:15;width:100%;max-width:620px;height:56px;filter:var(--sh);}
+.dle .dle-ask::before{content:"";position:absolute;inset:0;border:18px solid transparent;border-image:url('../assets/dle/strip.webp') 34 60 fill/18px 32px stretch;}
+#poker-root.dle #dle-guess{position:absolute;inset:0;width:100%;height:100%;padding:0 74px 0 24px;font-family:Signika,sans-serif;font-size:20px;color:var(--ink);background:none;border:0;box-shadow:none;outline:none;}
+#poker-root.dle #dle-guess::placeholder{color:#5b3d1e;opacity:1;}
+.dle .dle-tries{position:absolute;right:9px;top:50%;translate:0 -50%;width:48px;height:48px;display:grid;place-items:center;background:url('../assets/table/dealerchip.webp') center/100% 100%;filter:drop-shadow(2px 3px 2px rgba(0,0,0,.6));font-family:'Modesto Condensed',Signika,serif;font-size:22px;font-weight:700;line-height:1;color:#3a0d08;}
+.dle .dle-drop{position:absolute;left:14px;right:70px;top:calc(100% - 8px);max-height:330px;overflow-y:auto;background:linear-gradient(#0003,transparent 14px),url('../assets/dle/paper.webp') center/130% 130%;border:1px solid #4a2f16;border-top:0;box-shadow:0 10px 16px #000a;scrollbar-color:#7a5227 transparent;}
+.dle .dle-opt{display:flex;align-items:center;gap:11px;padding:4px 12px;min-height:46px;font-size:16px;color:var(--ink);cursor:pointer;border-bottom:1px solid #4a2f1633;}
+.dle .dle-opt:is(.on,:hover){background:#5c14102e;box-shadow:inset 4px 0 0 #7a1c14;}
+.dle .dle-opt :is(img,.dle-nopic){flex:none;width:38px;height:38px;border-radius:50%;object-fit:cover;object-position:50% 10%;background-color:#c9a870;box-shadow:0 0 0 2px #6b4520;}
+.dle .dle-none{padding:12px 16px;color:var(--ink);}
+.dle .dle-nopic{display:grid;place-items:center;background:#3a2916;color:#b48f56;}
+.dle .dle-say{min-height:56px;display:flex;flex-direction:column;justify-content:center;font-family:'Modesto Condensed',Signika,serif;font-size:27px;line-height:1.1;color:#f3c9a0;text-shadow:0 2px 2px #000;}
+.dle .dle-say.good{color:#d9f0b4;}
+.dle .dle-say small{display:block;font-family:Signika,sans-serif;font-size:14px;color:#e2d8c0;}
+
+/* письма с подсказками */
+.dle .dle-letters{display:flex;align-items:center;gap:20px;min-height:92px;}
+.dle .dle-letter{position:relative;flex:0 1 240px;min-width:0;min-height:86px;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:6px 16px;color:var(--ink);background:url('../assets/dle/paper.webp') center/100% 100%;filter:var(--sh);rotate:-1deg;}
+.dle .dle-letter small{font-size:13px;color:#5b3d1e;}
+.dle .dle-letter b{font-size:16px;line-height:1.15;font-weight:600;}
+.dle .dle-letter.shut{padding:44px 12px 6px;background-image:url('../assets/dle/envelope.webp');text-align:center;}
+.dle .dle-letter.shut b{font-size:14px;white-space:nowrap;}
+.dle .dle-letter.shut:last-child{rotate:1.2deg;}
+.dle .dle-letter .dle-seal{position:absolute;left:50%;top:-2px;translate:-50% 0;width:52px;height:52px;font-size:24px;}
+
+/* ── догадки ── */
+.dle .dle-rows{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:7px;padding:0 6px 8px 0;perspective:1000px;scrollbar-color:#8a6a34 transparent;}
+.dle .dle-row,.dle .dle-cols{flex:none;display:grid;grid-template-columns:minmax(0,1fr) 62px;gap:8px;}
+.dle .wide :is(.dle-row,.dle-cols){grid-template-columns:minmax(180px,1.5fr) repeat(var(--n),minmax(0,1fr));}
+.dle .dle-cols{position:sticky;top:0;z-index:5;padding:2px 0 3px;font-size:14px;color:#ecd08f;text-align:center;text-shadow:0 1px 2px #000,0 0 6px #000,0 0 10px #000;}
+.dle .dle-cols i{font-size:12px;margin-right:3px;opacity:.85;}
+.dle .dle-who,.dle .dle-tile{min-height:58px;display:flex;align-items:center;filter:drop-shadow(3px 4px 2px rgba(0,0,0,.5));}
+.dle .dle-who{gap:10px;padding:3px 10px 3px 7px;font-size:15px;line-height:1.12;font-weight:600;color:#241a12;background:url('../assets/table/card-face.webp') center/100% 100%;border-radius:4px;overflow-wrap:anywhere;}
+.dle .dle-who :is(img,.dle-nopic){flex:none;width:48px;height:48px;border-radius:3px;object-fit:cover;object-position:50% 10%;background-color:#c3ad86;box-shadow:0 0 0 1px #6b5030;}
+.dle .dle-rows:not(.wide) .dle-who{padding:8px 26px;color:#f3dfae;font-size:17px;font-weight:500;text-shadow:0 1px 2px #000;background:url('../assets/dle/plaque.webp') center/100% 100%;border-radius:0;}
+.dle .dle-rows:not(.wide) .dle-who :is(img,.dle-nopic){width:40px;height:40px;}
+.dle .dle-tile{justify-content:center;gap:6px;padding:9px 13px;font-size:15px;line-height:1.1;text-align:center;color:#fff3d8;text-shadow:0 1px 2px #000,0 0 3px #0008;background:var(--t) center/100% 100%;}
+.dle .dle-tile.long{padding:9px 11px;font-size:12.5px;line-height:1.08;}
+.dle .dle-tile.yes{--t:url('../assets/dle/tile-yes.webp');}
+.dle .dle-tile.near{--t:url('../assets/dle/tile-near.webp');}
+.dle .dle-tile.no{--t:url('../assets/dle/tile-no.webp');}
+.dle .dle-tile > i,.dle .dle-tile span > i{font-size:19px;}
+.dle .dle-row.new .dle-tile{animation:dle-flip .5s calc(var(--i)*.16s) backwards;}
+.dle .dle-row.new .dle-who{animation:dle-drop .3s backwards;}
+@keyframes dle-flip{from{transform:rotateX(-90deg);opacity:0;}to{transform:none;opacity:1;}}
+@keyframes dle-drop{from{transform:translateY(-14px) scale(1.04);opacity:0;}}
+/* пустые гнёзда, отстроченные по сукну */
+.dle .dle-free i{min-height:58px;border-radius:7px;background:rgba(0,0,0,.17);box-shadow:inset 2px 3px 5px rgba(0,0,0,.45);outline:1.5px dashed rgba(217,181,106,.34);outline-offset:-5px;}
+.dle .dle-first{padding:8px 4px 6px;font-size:16px;line-height:1.4;color:#efe3c8;text-shadow:0 1px 2px #000;}
+.dle .dle-legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px;font-size:15px;}
+.dle .dle-legend span{display:flex;align-items:center;gap:6px;}
+.dle .dle-legend .dle-bead{width:20px;height:20px;}
+.dle .dle-bead{display:block;background:var(--b) center/100% 100%;}
+.dle .dle-bead.yes{--b:url('../assets/dle/bead-yes.webp');}
+.dle .dle-bead.near{--b:url('../assets/dle/bead-near.webp');}
+.dle .dle-bead.no{--b:url('../assets/dle/bead-no.webp');}
+#poker-root.dle small{font-weight:400;opacity:1;}
+.dle .dle-who small{display:block;font-size:12px;opacity:.72;}
+.dle .dle-opt small{margin-left:8px;font-size:13px;opacity:.7;}
+
+/* картина или свиток слева, догадки справа */
+.dle .dle-duo{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:30px;}
+.dle .dle-riddle{min-height:0;display:flex;flex-direction:column;align-items:center;gap:14px;}
+
+/* ── ответ ── */
+.dle .dle-answer{color:#efe3c8;text-shadow:0 1px 2px #000;}
+.dle .dle-answer small{font-size:15px;}
+.dle .dle-answer h3{font-family:'Modesto Condensed',Signika,serif;font-size:46px;line-height:1;color:#ffe2a0;text-shadow:0 2px 3px #000;}
+.dle .dle-answer h3 small{display:block;font-family:Signika,sans-serif;font-size:17px;margin-top:3px;color:#d3c8b0;}
+.dle .dle-answer p{font-size:16px;margin-top:6px;}
+.dle .dle-answer .dle-winners{font-size:22px;color:#d9f0b4;margin-top:12px;}
+.dle .dle-answer .dle-winners.none{font-size:16px;color:#efe3c8;}
+.dle .dle-winners i{color:var(--gold);}
+.dle .dle-riddle .dle-answer{text-align:center;}
+
+/* ── соседи: кожаные накладки ── */
+.dle .dle-side{min-height:0;overflow:hidden auto;display:flex;flex-direction:column;gap:9px;scrollbar-width:thin;scrollbar-color:#8a6a34 transparent;padding-right:2px;}
+.dle .dle-rival{flex:none;display:grid;grid-template-columns:70px minmax(0,1fr);gap:4px 10px;align-items:center;padding:4px 6px 4px 4px;border:12px solid transparent;border-image:url('../assets/dle/leather.webp') 30 fill/12px stretch;filter:var(--sh);}
+.dle .dle-face{position:relative;width:70px;height:70px;}
+.dle .dle-face > *{position:absolute;inset:7px;width:56px;height:56px;border-radius:50%;object-fit:cover;object-position:50% 8%;background-color:#1b1612;}
+.dle .dle-face::after{content:"";position:absolute;inset:0;background:url('../assets/dle/medal.webp') center/100% 100%;}
+.dle .dle-seat{display:flex;flex-direction:column;line-height:1.22;min-width:0;}
+.dle .dle-rival b{font-size:16px;font-weight:600;color:#f1dfb9;overflow-wrap:anywhere;}
+.dle .dle-gold{font-size:14px;color:#e4bd6c;}
+.dle .dle-state{font-size:13px;color:#cfc2a8;}
+.dle .dle-state.good{color:#cbe8a6;}
+.dle .dle-rival.winner{filter:var(--sh) drop-shadow(0 0 5px #f0cf86);}
+.dle .dle-rival.me b{color:#ffe2a0;}
+.dle .dle-rival.out{opacity:.6;}
+.dle .dle-grid{grid-column:1/-1;display:flex;gap:3px;padding:2px 2px 0;}
+.dle .dle-grid > div{display:flex;flex-direction:column;gap:1px;}
+.dle .dle-grid .dle-bead{width:16px;height:16px;}
+.dle .dle-decor{flex:1;position:relative;min-height:0;container-type:size;}
+.dle .dle-decor img{position:absolute;filter:var(--sh);}
+.dle .dle-decor .quill{left:8px;top:min(14px,5cqh);height:min(185px,90cqh);width:auto;}
+.dle .dle-decor .mug{left:158px;top:min(112px,54cqh);width:min(80px,38cqh);rotate:28deg;}
+@container (max-height:120px){.dle .dle-decor img{display:none;}}
+
+/* ── подготовка ── */
+.dle .dle-prep{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:22px;}
+.dle .dle-modes{width:100%;max-width:980px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;}
+#poker-root.dle .dle-pickmode{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:16px;padding:10px;border:0;background:none;filter:brightness(.62) saturate(.8);transition:filter .2s,translate .2s;}
+#poker-root.dle .dle-pickmode.on{filter:none;translate:0 -6px;}
+#poker-root.dle button.dle-pickmode:hover{filter:none;}
+.dle .dle-look{height:270px;width:100%;display:grid;place-items:center;}
+.dle .dle-look .dle-card{width:178px;height:248px;}
+.dle .dle-look .dle-card > b{font-size:140px;}
+.dle .dle-look .dle-frame{width:256px;}
+.dle .dle-look .dle-frame > span{color:#7d6038;background:radial-gradient(#3a2916,#150d07);}
+.dle .dle-look .dle-scroll{width:230px;min-height:0;height:256px;justify-content:center;gap:14px;border-width:24px 20px;border-image-width:24px 20px;padding:10px 16px;}
+.dle .dle-look .dle-scroll i{font-size:52px;color:#7a1c14;margin-bottom:8px;}
+.dle .dle-look .dle-scroll s{width:88%;}
+.dle .dle-look .dle-scroll s:last-child{width:56%;}
+.dle .dle-pickmode > b{font-family:'Modesto Condensed',Signika,serif;font-size:28px;line-height:1;font-weight:700;color:#e9d9b6;text-shadow:0 2px 2px #000;}
+.dle .dle-pickmode.on > b{color:#ffe2a0;}
+.dle .dle-pickmode.on > b::after{content:"";display:block;height:3px;margin:9px auto 0;width:86px;background:linear-gradient(90deg,transparent,#e4bd6c 25% 75%,transparent);}
+.dle .dle-note,.dle .dle-soon{max-width:700px;font-size:16px;line-height:1.45;text-align:center;color:#efe3c8;text-shadow:0 1px 2px #000;}
+.dle .dle-soon{font-size:19px;color:#e9c67c;}
+.dle .dle-start{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 30px;}
+.dle .dle-start label{display:flex;align-items:center;gap:9px;font-size:17px;color:#efe3c8;text-shadow:0 1px 2px #000;}
+.dle .dle-start label img{width:34px;height:34px;filter:drop-shadow(2px 3px 2px #0009);}
+#poker-root.dle #dle-ante{width:92px;height:44px;padding:0 10px;text-align:center;font-family:Signika,sans-serif;font-size:19px;color:var(--ink);background:url('../assets/dle/paper.webp') center/100% 100%;border:0;box-shadow:none;}
+#poker-root.dle #dle-begin{min-height:52px;font-size:19px;padding:4px 30px;}
+.dle .dle-tabs{display:flex;flex-wrap:wrap;gap:8px;}
+#poker-root.dle .dle-tab{min-height:36px;padding:2px 10px;font-size:14px;}
+#poker-root.dle .dle-tab.on{color:#ffe2a0;filter:var(--sh) brightness(1.35);}
+
+/* узкое окно: соседи строкой под доской, плитки забирают всю ширину */
+#dle-app .window-content{container-type:inline-size;}
+@container (max-width:1020px){
+  #poker-root.dle{padding:32px 34px 30px;gap:8px;}
+  #poker-root.dle::before{border-width:50px;border-image-width:50px;}
+  #poker-root.dle::after{inset:23px;}
+  .dle .dle-body:not(.solo){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:10px;}
+  .dle .dle-side{flex-direction:row;overflow:auto hidden;}
+  .dle .dle-decor{display:none;}
+  .dle .dle-rival{flex:1 0 190px;grid-template-columns:48px minmax(0,1fr);align-content:start;}
+  .dle .dle-face{width:48px;height:48px;}
+  .dle .dle-face > *{inset:5px;width:38px;height:38px;}
+  .dle .dle-grid .dle-bead{width:12px;height:12px;}
+  .dle .dle-head{min-height:44px;}
+  .dle .dle-head h2{font-size:29px;}
+  .dle .dle-head p{font-size:13px;}
+  .dle .dle-coins{display:none;}
+  .dle .dle-pot{margin-right:12px;}
+  .dle .dle-pot b{font-size:26px;}
+  .dle .dle-card:not(.open){width:92px;height:128px;}
+  .dle .dle-letters{gap:10px;min-height:78px;}
+  .dle .dle-duo{gap:16px;}
+  .dle .wide :is(.dle-row,.dle-cols){grid-template-columns:minmax(104px,1.25fr) repeat(var(--n),minmax(0,1fr));gap:4px;}
+  .dle .wide :is(.dle-who,.dle-tile),.dle .dle-cols{font-size:12px;}
+  .dle .wide .dle-who{padding:3px 5px;gap:6px;}
+  .dle .wide .dle-who :is(img,.dle-nopic){width:32px;height:32px;}
+  .dle .wide .dle-tile{padding:4px 8px;gap:3px;overflow-wrap:anywhere;hyphens:auto;}
+  .dle .wide .dle-tile.long{padding:9px 8px;font-size:10.5px;line-height:1.05;}
+  .dle .dle-cols i{display:none;}
+  .dle .dle-look{height:190px;}
+  .dle .dle-look .dle-card{width:124px !important;height:172px !important;}
+  .dle .dle-look .dle-frame{width:178px;}
+  .dle .dle-look .dle-scroll{width:160px;height:180px;}
+  .dle .dle-pickmode > b{font-size:22px;}
+}
+@media (prefers-reduced-motion:reduce){#poker-root.dle *{animation:none !important;}}

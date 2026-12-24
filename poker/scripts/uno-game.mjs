@@ -6,6 +6,7 @@
 // настроек не влияет на идущую игру.
 // ============================================================
 
+import { randomInt } from "../../scripts/rand.mjs";
 import { MODULE_ID, bus, L, LF, shuffle, seatNotify, cardIndex } from "./bus.mjs";
 
 export const COLORS = ["red", "yellow", "green", "blue"];
@@ -163,14 +164,14 @@ export class UnoGame {
     this.S.discard.push(starter);
 
     if (starter.color === "wild") {
-      this.S.topColor = COLORS[Math.floor(Math.random() * 4)];
+      this.S.topColor = COLORS[randomInt(4)];
       this.log(this._lz("LogStartWild", {color:this._colorRu(this.S.topColor)}));
     } else {
       this.S.topColor = starter.color;
     }
 
     // Random starting player
-    this.S.activeIdx = Math.floor(Math.random() * this.S.players.length);
+    this.S.activeIdx = randomInt(this.S.players.length);
     this.S.phase = "playing";
 
     // Apply starter's action effect to first player
@@ -454,7 +455,7 @@ export class UnoGame {
       // their wild stays on top with a random color
       this.S.pendingWildBy = -1;
       this.S.phase = "playing";
-      this.S.topColor = COLORS[Math.floor(Math.random() * 4)];
+      this.S.topColor = COLORS[randomInt(4)];
       const top = this.S.discard[this.S.discard.length - 1];
       if (top) top.color = this.S.topColor;
     }

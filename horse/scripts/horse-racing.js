@@ -6,6 +6,7 @@
  */
 import "./race-sim.js";
 import { isMainTab, onMainTab } from "../../scripts/one-tab.mjs";
+import { randomInt, randomSeed } from "../../scripts/rand.mjs";
 const RaceSim = globalThis.RaceSim;
 
 const MODULE_ID = "horse-racing";
@@ -225,7 +226,7 @@ const gmCancelRace = oneByOne(async () => {
 const gmStart = oneByOne(async (forced) => {
   const s = getState();
   if (s.phase !== "betting") return;
-  let seed = Math.floor(Math.random() * 2 ** 31), boost = null;
+  let seed = randomSeed(), boost = null;
   if (s.horses[forced]) ({ seed, boost = null } = RaceSim.forceWinner(s.horses, forced, seed));
   const race = RaceSim.simulate(s.horses, seed, { boost });
   // field — снимок лошадей на старте: форма и конюшня потом меняются, а повтор забега должен совпадать
@@ -650,8 +651,8 @@ class HorseRacingApp extends ApplicationV2 {
         horses.push({ ...d, id: foundry.utils.randomID(), silk: SILKS.find((c) => !used.has(c)) ?? d.silk, form: [] }); draw();
       });
       b("rand", () => {
-        const r = () => 1 + Math.floor(Math.random() * 10);
-        horses = horses.map((h) => ({ ...h, speed: r(), stamina: r(), style: STYLES[Math.floor(Math.random() * 3)], coat: Object.keys(COATS)[Math.floor(Math.random() * 6)] })); draw();
+        const r = () => 1 + randomInt(10);
+        horses = horses.map((h) => ({ ...h, speed: r(), stamina: r(), style: STYLES[randomInt(STYLES.length)], coat: Object.keys(COATS)[randomInt(Object.keys(COATS).length)] })); draw();
       });
       b("close", close);
       b("save", async () => { close(); await asGM("stable", horses); });

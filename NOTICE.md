@@ -25,6 +25,12 @@ each entry.
 The six card backs in `poker/assets/backs/` (Eclipse, Moon Tide, Astrolabe, Roots,
 Red Wave, Stained Glass) are original Blender renders made for this module.
 
+## Guess Who table
+
+The table props in `poker/assets/dle/` (frame, scroll, tiles, seals, leather,
+felt and others) are original Blender renders made for this module. The scripts
+that render them are in `tools/dle/` of the repository.
+
 ## Sounds
 
 The card sounds in `poker/sounds/` are edited from **Casino Audio** by Kenney

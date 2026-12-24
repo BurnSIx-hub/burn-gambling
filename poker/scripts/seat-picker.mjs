@@ -7,6 +7,7 @@
 import { MODULE_ID, L, LF, esc, activePlayers } from "./bus.mjs";
 import { getStakesConfig, isCurrencyMode, startingFunds, fmt } from "./currency.mjs";
 import { actorImg } from "./table-stage.mjs";
+import { thumbAttrs, fillThumbs } from "./thumb.mjs";
 
 const MAX_PLAYERS = 6;
 export const isImportant = (a) => !!a.flags?.[MODULE_ID]?.importantNPC;
@@ -45,7 +46,8 @@ export function previewSeat(row) {
   const a = game.actors.get(row.querySelector(".seat-actor").value);
   const img = a && actorImg(a.id), stakes = getStakesConfig();
   row.querySelector(".setup-preview").innerHTML = a
-    ? `${img ? `<img src="${esc(img)}">` : "🧙"}<span class="pp">${fmt(startingFunds(a, stakes), stakes)}</span>` : "—";
+    ? `${img ? `<img ${thumbAttrs(img, 160)}>` : "🧙"}<span class="pp">${fmt(startingFunds(a, stakes), stakes)}</span>` : "—";
+  fillThumbs(row);
 }
 
 /** Список игроков или null, если рассадка не годится (о причине уже сказано). */

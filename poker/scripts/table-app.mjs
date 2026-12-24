@@ -7,6 +7,7 @@
 import { bus, L, LF, esc, activePlayers } from "./bus.mjs";
 import { ownsSeat }       from "./state-view.mjs";
 import { PokerSettings }  from "./poker-settings.mjs";
+import { fillThumbs }     from "./thumb.mjs";
 import { hudHTML, bindHud, fitStage, unfitStage, feltTool } from "./table-stage.mjs";
 
 /** Корневой элемент окна карточных игр (его же берёт лобби). */
@@ -63,6 +64,7 @@ export class TableApp extends foundry.applications.api.ApplicationV2 {
     const S = this.table; this._backs = 0;   // номер рубашки в перерисовке: сдвигает фазу её движения
     if (S.phase === "setup") { root.classList.remove("cg-mode"); this._drawSetup(root); }
     else this._drawTable(root, S);
+    fillThumbs(root);
     for (const k of keep) {
       const el = root.querySelector(`[data-keep="${k.key}"]`); if (!el) continue;
       el.value = k.value;

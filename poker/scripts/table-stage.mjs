@@ -7,6 +7,7 @@
 // ============================================================
 
 import { MODULE_ID, esc } from "./bus.mjs";
+import { thumbAttrs } from "./thumb.mjs";
 
 const A = "modules/burn-gambling/poker/assets/table";
 const W = 1344, H = 896;
@@ -15,8 +16,6 @@ const ZX = CX, ZY = CY + 38, RX = 84, RY = 26;            // овал банка
 
 const P = (th, d) => [CX + d * Math.cos(th * Math.PI / 180), CY + d * Math.sin(th * Math.PI / 180)];
 const px = (v) => `${Math.round(v * 10) / 10}px`;
-// Кавычка или скобка в имени файла рвала бы url('…')
-const cssUrl = (s) => esc(String(s).replace(/['()\\]/g, (c) => "%" + c.charCodeAt(0).toString(16)));
 
 // декор у мест: [картинка, ширина, свой поворот]; высота = ширина × ASPECT
 const DECO = [["mug", 60, 20], ["pouch", 62, -30], ["chalice", 36, 0], ["candle", 74, 35], ["bottle", 36, 0], ["dagger", 34, 60]];
@@ -93,7 +92,7 @@ export function stageHTML({ seats, viewer = 0, center = "", pot = null, potLabel
     }
     const bo = (fMax.half + fMax.cw / 2) + 20; box(fMax.x + fMax.ux * bo, fMax.y + fMax.uy * bo, 22, 12, 10);
 
-    const face = s.img ? `<div class="cg-face" style="background-image:url('${cssUrl(s.img)}')"></div>` : `<div class="cg-face cg-noface"><i class="fa-solid fa-user"></i></div>`;
+    const face = s.img ? `<div class="cg-face" ${thumbAttrs(s.img, 160, true)}></div>` : `<div class="cg-face cg-noface"><i class="fa-solid fa-user"></i></div>`;
     const tags = (s.tags ?? []).filter(Boolean).join("");
     // доп. блок (статус, кнопки NPC): у своего места — справа от портрета, у чужих — снаружи стола
     const ux = Math.cos(th * Math.PI / 180), uy = Math.sin(th * Math.PI / 180);

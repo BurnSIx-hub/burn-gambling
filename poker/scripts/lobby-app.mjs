@@ -8,6 +8,8 @@ import { PokerGame }     from "./poker-game.mjs";
 import { BlackjackGame } from "./blackjack-game.mjs";
 import { DurakGame }     from "./durak-game.mjs";
 import { UnoGame }       from "./uno-game.mjs";
+import { DleGame }       from "./dle-game.mjs";
+import { MODES }         from "./dle-data.mjs";
 import { makeRoot }      from "./table-app.mjs";
 import { seatsHTML, bindSeats, previewSeat, collectSeats, npcActors, actorOption, isImportant } from "./seat-picker.mjs";
 
@@ -18,6 +20,7 @@ const GAMES = [
   { key: "durak",       icon: "🃏", name: "Durak",      Game: DurakGame, variant: "podkidnoy" },
   { key: "durak-perev", icon: "↩",  name: "DurakPerev", Game: DurakGame, variant: "perevodny" },
   { key: "uno",         icon: "🎴", name: "Uno",        Game: UnoGame },
+  ...Object.entries(MODES).map(([k, m]) => ({ key: `dle-${k}`, icon: m.icon, name: m.name, Game: DleGame, variant: k })),
 ];
 
 export class LobbyApp extends foundry.applications.api.ApplicationV2 {
@@ -73,7 +76,7 @@ export class LobbyApp extends foundry.applications.api.ApplicationV2 {
   /** Партия уже идёт: закрытое окно стола возвращают отсюда. */
   _backHTML() {
     const t = liveTable(); if (!t) return "";
-    const name = L(`Game.${{ poker: "Poker", blackjack: "Blackjack", durak: t.state.variant === "perevodny" ? "DurakPerev" : "Durak", uno: "Uno" }[t.kind]}`);
+    const name = L(`Game.${{ poker: "Poker", blackjack: "Blackjack", durak: t.state.variant === "perevodny" ? "DurakPerev" : "Durak", uno: "Uno", dle: MODES[t.state.mode]?.name }[t.kind]}`);
     return `<div class="btn-row"><button id="lobby-table" class="g">${LF("Lobby.BackToTable", { name })}</button></div>`;
   }
 

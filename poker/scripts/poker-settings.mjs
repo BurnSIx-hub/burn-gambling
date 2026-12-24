@@ -2,9 +2,10 @@
 // Poker Table VTT — scripts/poker-settings.mjs
 // ============================================================
 
-import { MODULE_ID, bus, L } from "./bus.mjs";
+import { MODULE_ID, bus, L, esc } from "./bus.mjs";
 import { getStakesConfig, CURRENCY_KEYS } from "./currency.mjs";
 import { UNO_RULE_IDS, getUnoRules }      from "./uno-game.mjs";
+import { monsterPacks, packId }           from "./dle-data.mjs";
 
 // Рубашки: картинка и цвет — в poker.css (.skin-*), названия — POKER.Skin.* и POKER.SkinDesc.*
 const CARD_SKINS = [
@@ -49,6 +50,9 @@ export class PokerSettings {
     game.settings.register(MODULE_ID, "unoRules", {
       scope:"world", config:false, type:Object, default:{},
     });
+    // ── «Угадай, кто»: взнос и бестиарий (пусто — выбирается сам) ─
+    game.settings.register(MODULE_ID, "dleAnte",   { scope:"world", config:false, type:Number, default:10 });
+    game.settings.register(MODULE_ID, "dlePack",   { scope:"world", config:false, type:String, default:"" });
     game.settings.registerMenu(MODULE_ID, "pokerSettingsMenu", {
       name:"POKER.Settings.MenuName", label:"POKER.Settings.MenuLabel",
       hint:"POKER.Settings.MenuHint", icon:"fas fa-dice",
@@ -68,6 +72,8 @@ export class PokerSettings {
     if (still) return `<div class="${cls} skin-${skin}"></div>`;
     return `<div class="${cls} skin-${skin} bk-live" style="--t:-${(performance.now() / 1000 + n * 2.7).toFixed(2)}s">${LIVE_BACKS[skin]}</div>`;
   }
+  /** Рубашка с картинкой, а не простой узор. */
+  static isLive(skin) { return !!LIVE_BACKS[skin]; }
   static getUIFont()   { const v = game.settings.get(MODULE_ID, "uiFont");   return FONTS.includes(v) ? v : FONTS[0]; }
   static applyFont(root) {
     const font = `'${PokerSettings.getUIFont()}'`;
@@ -107,6 +113,10 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
         <span>${L(`UnoRule.${id}`)}</span>
       </label>`).join("");
 
+    const pack = packId(), packs = [...monsterPacks().map(p => [p.collection,
+      `${[game.modules.get(p.metadata.packageName)?.title, p.title].filter(Boolean).join(": ")} (${p.index.size})`]), ["none", L("DLE.NoPack")]]
+      .map(([id, name]) => `<option value="${esc(id)}" ${id === pack ? "selected" : ""}>${esc(name)}</option>`).join("");
+
     return `
       <div class="pset-group">
         <label>💰 ${L("Settings.StakesTitle")} <span style="font-size:.75em;color:#70a060">${L("Settings.ForAll")}</span></label>
@@ -139,6 +149,12 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px 14px;max-height:240px;overflow-y:auto;padding-right:4px">
           ${ruleRows}
         </div>
+      </div>
+
+      <div class="pset-group">
+        <label>🐉 ${L("DLE.Title")}: ${L("DLE.Pack")} <span style="font-size:.75em;color:#70a060">${L("Settings.ForAll")}</span></label>
+        <select id="dle-pack" style="width:100%;margin:8px 0">${packs}</select>
+        <div class="hint">${L("DLE.PackHint")}</div>
       </div>`;
   }
 
@@ -234,6 +250,7 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
       await set("stakesCurrency", el.querySelector("#stakes-currency").value);
       await set("chipStack", Math.max(1, parseInt(el.querySelector("#stakes-stack").value) || 1000));
       await set("unoRules", Object.fromEntries([...el.querySelectorAll(".uno-rule-cb")].map(cb => [cb.dataset.rule, cb.checked])));
+      await set("dlePack", el.querySelector("#dle-pack").value);
       await set("tableFelt", el.querySelector(".felt-opt.selected").dataset.felt);
     }
     ui.notifications.info(L("Settings.Saved"));

@@ -11,13 +11,15 @@ import { PokerApp }       from "./poker-app.mjs";
 import { BlackjackApp }   from "./blackjack-app.mjs";
 import { DurakApp }       from "./durak-app.mjs";
 import { UnoApp }         from "./uno-app.mjs";
+import { DleApp }         from "./dle-app.mjs";
 import { PokerGame }      from "./poker-game.mjs";
 import { BlackjackGame }  from "./blackjack-game.mjs";
 import { DurakGame }      from "./durak-game.mjs";
 import { UnoGame }        from "./uno-game.mjs";
+import { DleGame }        from "./dle-game.mjs";
 import { LobbyApp }       from "./lobby-app.mjs";
 import { PokerSettings, PokerSettingsApp } from "./poker-settings.mjs";
-import { viewFor, ownsSeat } from "./state-view.mjs";
+import { viewFor, splitState, ownsSeat } from "./state-view.mjs";
 import { isMainTab }      from "../../scripts/one-tab.mjs";
 
 const SEAT = "seat", GM = "gm";          // кому можно звать метод движка
@@ -32,6 +34,8 @@ const TABLES = {
   uno: { App: UnoApp, Game: UnoGame, methods: {
     playCard: SEAT, drawCard: SEAT, chooseColor: SEAT, sayUno: SEAT, catchUno: SEAT,
     swapHands: SEAT, challengeWild4: SEAT, quitGame: SEAT, rematch: GM } },
+  dle: { App: DleApp, Game: DleGame, methods: {
+    guess: SEAT, setMode: GM, toPrep: GM, begin: GM, finishRound: GM } },
 };
 
 // ── Сообщения ─────────────────────────────────────────────────
@@ -49,20 +53,26 @@ bus.sound = (name, wait) => {
 // ── Состояние: каждому своя копия ─────────────────────────────
 // Игрок не получает ни колоды, ни чужих рук: их можно прочитать из консоли.
 const TAB = foundry.utils.randomID();   // своё же сообщение приходит обратно: сервер шлёт его всем вкладкам адресата
-function emitState(users) {
+function emitState(users, light = false) {
   const { state, ...head } = bus.last, players = activePlayers();
-  for (const u of users) bus.emit("STATE", { ...head, state: viewFor(head.kind, state, u, players) }, [u.id]);
+  for (const u of users) {
+    const view = viewFor(head.kind, state, u, players);
+    bus.emit("STATE", { ...head, state: light && u.isGM ? splitState(head.kind, view)[0] : view }, [u.id]);
+  }
 }
 // Двое могли поднять стол разом (оба ГМа нажали F5). Кто начал вести позже, тот и прав;
 // сравнивают все одинаково, поэтому ведущий остаётся ровно один.
-let led = null, term = 0;
+let led = null, term = 0, sentKey = null;
 const outranked = (a, b) => a.term < b.term || (a.term === b.term && a.tab < b.tab);
 bus.sendState = (engine) => {
   if (bus.game !== engine) return;      // партию уже ведёт другой, а этот движок ждал записи денег
-  if (led !== engine) { led = engine; term = Math.max(game.time.serverTime, (bus.last?.term ?? 0) + 1); }
+  if (led !== engine) { led = engine; sentKey = null; term = Math.max(game.time.serverTime, (bus.last?.term ?? 0) + 1); }
   setLast({ kind: engine.constructor.KIND, state: engine.S, lead: game.user.id, tab: TAB, term });
-  emitState(game.users.filter(u => u.active));
-  saveSession();
+  // Список на сотни имён нужен другим ГМам один раз за загадку, а не с каждым ходом
+  const light = sentKey !== null && sentKey === engine.S.poolKey;
+  sentKey = engine.S.poolKey ?? null;
+  emitState(game.users.filter(u => u.active), light);
+  saveSession(light);
 };
 function setLast(last) {
   bus.last = last;
@@ -71,12 +81,16 @@ function setLast(last) {
 
 // Партия переживает F5 у ГМа: состояние лежит в sessionStorage его вкладки
 const sessionKey = () => `burn-gambling.table.${game.world.id}`;
-function saveSession() {
-  if (bus.last.state.phase === "setup") sessionStorage.removeItem(sessionKey());
-  else sessionStorage.setItem(sessionKey(), JSON.stringify(bus.last));
+const dropSession = () => { sessionStorage.removeItem(sessionKey()); sessionStorage.removeItem(`${sessionKey()}.bulk`); };
+function saveSession(light) {
+  if (bus.last.state.phase === "setup") return dropSession();
+  const [state, bulk] = splitState(bus.last.kind, bus.last.state);
+  if (!light) sessionStorage.setItem(`${sessionKey()}.bulk`, JSON.stringify(bulk));
+  sessionStorage.setItem(sessionKey(), JSON.stringify({ ...bus.last, state }));
 }
 function restoreSession() {
   const saved = JSON.parse(sessionStorage.getItem(sessionKey()) ?? "null");
+  if (saved) delete Object.assign(saved.state, JSON.parse(sessionStorage.getItem(`${sessionKey()}.bulk`) ?? "null")).light;
   if (saved && TABLES[saved.kind] && !bus.game) new TABLES[saved.kind].Game(saved.state).push();
 }
 
@@ -138,9 +152,14 @@ let joining = true;        // первое состояние после заг�
 const FROM_GM = {
   STATE({ kind, state, tab, term }, sender) {
     if (tab === TAB || (bus.last && outranked({ tab, term }, bus.last))) return;
+    if (state.light) {                 // облегчённое состояние: список берём из прошлого, а нет его — просим всё
+      const had = bus.last?.kind === kind && bus.last.state.poolKey === state.poolKey ? splitState(kind, bus.last.state)[1] : null;
+      if (!had) { bus.emit("SYNC", {}, [sender.id]); return; }
+      Object.assign(state, had); delete state.light;
+    }
     // Партию ведёт другой ГМ — своя старая больше не отвечает и после F5 не оживёт
     bus.game = waiting = null;
-    sessionStorage.removeItem(sessionKey());
+    dropSession();
     setLast({ kind, state, lead: sender.id, tab, term });
     if (joining && !game.user.isGM && state.players.some(p => p.userId === game.user.id)) bus.openTable(kind);
     joining = false;
@@ -149,12 +168,18 @@ const FROM_GM = {
   OPEN_TABLE({ kind }) { bus.lobby?.receive({ step: "players", votes: {} }); bus.openTable(kind); },
   OPEN_LOBBY(data) { bus.openLobby(); bus.lobby.receive(data); },
   LOBBY_STATE(data) { bus.lobby?.receive(data); },
+  DLE_POOL(data) { bus.apps.dle?.setPool(data); },
   PLAY_SOUND({ name }) { if (/^\w+\.mp3$/.test(name)) playLocal(name); },
   NOTIFY({ key, data }) { ui.notifications.warn(game.i18n.format(`POKER.${key}`, data)); },
 };
 const FROM_ANYONE = {
   REQ: onRequest,
   SYNC: (_data, sender) => { if (game.user.isGM) syncUser(sender); },
+  // Список, из кого выбирать, большой: он идёт отдельно и один раз за загадку
+  DLE_ASK: (_data, sender) => {
+    const S = bus.game?.constructor.KIND === "dle" ? bus.game.S : null;
+    if (S) bus.emit("DLE_POOL", { key: S.poolKey, list: S.mode === "splash" ? S.pool.map(({ id, name }) => ({ id, name })) : S.pool }, [sender.id]);
+  },
   LOBBY_VOTE: ({ game: key }, sender) => { if (game.user.isGM) bus.lobby?.handleVote(sender, key); },
 };
 

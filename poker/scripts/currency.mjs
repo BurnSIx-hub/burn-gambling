@@ -59,14 +59,13 @@ export const startingFunds = (actor, stakes) =>
 /** Итоги кона — на листы. nets: [{ actorId, net }]. */
 export async function settleFunds(nets, stakes) {
   if (!isCurrencyMode(stakes)) return;
-  for (const { actorId, net } of nets) {
-    const actor = net && actorId ? game.actors.get(actorId) : null;
-    const cur = actor?.system?.currency;
-    if (!cur) continue;
-    try {
-      await actor.update({ [`system.currency.${stakes.key}`]: Math.max(0, r2((Number(cur[stakes.key]) || 0) + net)) });
-    } catch (e) {
-      console.error(`burn-gambling | ${actor.name}: не удалось записать ${net} ${stakes.key}`, e);
-    }
+  const sum = new Map();                   // один персонаж мог сидеть на двух местах
+  for (const { actorId, net } of nets) if (net && game.actors.get(actorId)?.system?.currency) sum.set(actorId, r2((sum.get(actorId) ?? 0) + net));
+  const after = (id) => ({ [`system.currency.${stakes.key}`]: Math.max(0, r2((Number(game.actors.get(id).system.currency[stakes.key]) || 0) + sum.get(id))) });
+  if (!sum.size) return;
+  try {   // всем одним запросом: закрой ведущий вкладку посреди выплаты, половина стола осталась бы без денег
+    await Actor.implementation.updateDocuments([...sum.keys()].map(id => ({ _id: id, ...after(id) })));
+  } catch (e) {
+    console.error(`burn-gambling | не удалось записать итог кона: ${[...sum].map(([id, n]) => `${game.actors.get(id)?.name} ${n}`).join(", ")} ${stakes.key}`, e);
   }
 }
