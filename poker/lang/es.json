@@ -531,5 +531,6 @@
   "POKER.DLE.LibNone": "Indica una carpeta o un enlace de GitHub",
   "POKER.DLE.LibClosed": "No se pudo abrir la biblioteca. Revisa la dirección; el repositorio de GitHub debe ser público",
   "POKER.DLE.LibLimit": "GitHub pide esperar: demasiadas peticiones en esta hora",
+  "POKER.DLE.LibData": "Solo sirven carpetas de los datos de usuario (User Data)",
   "POKER.DLE.LibFew": "La biblioteca tiene menos de cuatro personajes"
 }

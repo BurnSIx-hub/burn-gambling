@@ -56,7 +56,8 @@ export class PokerSettings {
     game.settings.register(MODULE_ID, "dleAnte",   { scope:"world", config:false, type:Number, default:10 });
     game.settings.register(MODULE_ID, "dlePack",   { scope:"world", config:false, type:String, default:"" });
     game.settings.register(MODULE_ID, "dleSource", { scope:"world", config:false, type:String, default:"world" });
-    game.settings.register(MODULE_ID, "dleLibrary",{ scope:"world", config:false, type:String, default:"" });
+    // Настройки мира Foundry отдаёт всем, а по адресу библиотеки игрок нашёл бы ответ: он хранится в браузере ГМа
+    game.settings.register(MODULE_ID, "dleLibrary",{ scope:"client", config:false, type:String, default:"" });
     game.settings.registerMenu(MODULE_ID, "pokerSettingsMenu", {
       name:"POKER.Settings.MenuName", label:"POKER.Settings.MenuLabel",
       hint:"POKER.Settings.MenuHint", icon:"fas fa-dice",

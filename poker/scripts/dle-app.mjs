@@ -145,20 +145,33 @@ export class DleApp extends TableApp {
     const tabs = [["world", "FromWorld"], ["library", "FromLibrary"]].map(([k, t]) => `<button type="button" class="dle-tab${k === S.source ? " on" : ""}" data-source="${k}">${L(`DLE.${t}`)}</button>`).join("");
     const state = lib.busy ? L("DLE.LibBusy") : lib.error ? L(lib.error) : lib.n ? LF("DLE.LibCount", { n: lib.n }) : L("DLE.LibNone");
     return `<div class="dle-source"><div class="dle-tabs">${tabs}</div>${own ? `<div class="dle-lib">
-        <input type="text" id="dle-lib" data-keep="lib" autocomplete="off" spellcheck="false" placeholder="${L("DLE.LibPath")}" aria-label="${L("DLE.LibPath")}" value="${esc(lib.path ?? "")}">
+        <input type="text" id="dle-lib" data-keep="lib" data-live autocomplete="off" spellcheck="false" placeholder="${L("DLE.LibPath")}" aria-label="${L("DLE.LibPath")}" value="${esc(lib.path ?? "")}">
         <button type="button" id="dle-folder" data-tooltip="${L("DLE.LibFolder")}" aria-label="${L("DLE.LibFolder")}"><i class="fa-solid fa-folder-open"></i></button>
         <button type="button" id="dle-reread" data-tooltip="${L("DLE.LibReread")}" aria-label="${L("DLE.LibReread")}" ${lib.busy ? "disabled" : ""}><i class="fa-solid fa-rotate"></i></button>
       </div><small class="${lib.error ? "bad" : ""}">${state}</small>` : ""}</div>`;
   }
 
   _bindPrep(root) {
-    this._on(root, "[data-source]", "setSource", b => ({ source: b.dataset.source }));
+    // Адрес набрали и сразу жмут кнопку: сперва принимаем адрес, потом работает сама кнопка. Уйди курсор из поля
+    // раньше щелчка, стол перерисовался бы прямо под мышью, и щелчок пропал
     const lib = root.querySelector("#dle-lib"), send = () => this._request("setLibrary", { path: lib.value });
-    lib?.addEventListener("change", send);
-    lib?.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); lib.blur(); } });
+    const commit = () => { if (lib.value.trim() !== (this.table.lib?.path ?? "")) send(); };
+    if (lib) root.querySelectorAll("button:not(#dle-reread)").forEach(b => {
+      b.addEventListener("mousedown", (ev) => ev.preventDefault());
+      b.addEventListener("click", commit);
+    });
+    this._on(root, "[data-source]", "setSource", b => ({ source: b.dataset.source }));
     root.querySelector("#dle-reread")?.addEventListener("click", send);
+    lib?.addEventListener("change", commit);
+    lib?.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); lib.blur(); } });
+    root.querySelector("#dle-reread")?.addEventListener("mousedown", (ev) => ev.preventDefault());
     root.querySelector("#dle-folder")?.addEventListener("click", () => {
-      const pick = (path) => { const el = this._root()?.querySelector("#dle-lib"); if (el) el.value = path; this._request("setLibrary", { path }); };
+      const pick = (raw, picker) => {
+        if (picker?.activeSource && picker.activeSource !== "data") return ui.notifications.warn(L("DLE.LibData"));
+        let path = raw; try { path = decodeURIComponent(raw); } catch { /* уже раскодирован */ }
+        const el = this._root()?.querySelector("#dle-lib"); if (el) el.value = path;
+        this._request("setLibrary", { path });
+      };
       new foundry.applications.apps.FilePicker.implementation({ type: "folder", current: /^https?:|^github/i.test(lib.value) ? "" : lib.value, callback: pick }).render({ force: true });
     });
     this._on(root, ".dle-pickmode", "setMode", b => ({ mode: b.dataset.mode }));

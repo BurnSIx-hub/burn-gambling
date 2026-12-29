@@ -257,5 +257,5 @@
 .dle .snug .dle-look .dle-frame > span{font-size:54px;}
 .dle .snug .dle-look .dle-scroll{width:146px;height:160px;gap:9px;}
 .dle .snug .dle-look .dle-scroll i{font-size:34px;margin-bottom:4px;}
-.dle .snug .dle-pickmode{gap:8px;}
+#poker-root.dle .snug .dle-pickmode{gap:8px;}
 @media (prefers-reduced-motion:reduce){#poker-root.dle *{animation:none !important;}}

@@ -67,7 +67,7 @@ export class TableApp extends foundry.applications.api.ApplicationV2 {
     fillThumbs(root);
     for (const k of keep) {
       const el = root.querySelector(`[data-keep="${k.key}"]`); if (!el) continue;
-      el.value = k.value;
+      if (k.focus || !("live" in el.dataset)) el.value = k.value;     // data-live: пока поле не трогают, в нём то, что в состоянии
       if (k.focus) { el.focus(); el.setSelectionRange(k.from, k.to); }
     }
   }

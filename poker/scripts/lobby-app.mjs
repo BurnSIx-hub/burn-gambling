@@ -27,6 +27,7 @@ export class LobbyApp extends foundry.applications.api.ApplicationV2 {
   step     = "players";   // players | games
   only     = "";          // вид игр, открытый своей плиткой в BurnHub ("dle"); пусто — все
   _players = [];
+  _voting  = false;       // голосование открыто этим ГМом и ещё не кончилось игрой
   _votes   = {};          // { userId: gameKey }, ведёт ГМ и рассылает всем
 
   static DEFAULT_OPTIONS = {
@@ -39,7 +40,8 @@ export class LobbyApp extends foundry.applications.api.ApplicationV2 {
   async _renderHTML() { return makeRoot(); }
   _replaceHTML(result, content) { content.replaceChildren(result); this.draw(); }
   _root() { return this.element?.querySelector("#poker-root") ?? null; }
-  _onClose(options) { super._onClose(options); this.only = ""; }
+  /** ГМ закрыл окно — в следующий раз откроются все игры; у тех, кто ещё голосует, тоже. */
+  _onClose(options) { super._onClose(options); if (game.user.isGM) this.setOnly(""); }
 
   _games() { return this.only ? GAMES.filter(g => g.Game.KIND === this.only) : GAMES; }
   get title() { return this.only === "dle" ? L("DLE.Title") : super.title; }
@@ -55,14 +57,14 @@ export class LobbyApp extends foundry.applications.api.ApplicationV2 {
   /** ГМ перешёл к другому шагу. */
   setStep(step) {
     if (step !== this.step) this._votes = {};
-    this.step = step;
+    this.step = step; this._voting = step === "games";
     this.draw();
   }
   /** ГМ открыл другую плитку: при идущем голосовании список игр меняется у всех. */
   setOnly(only) {
     if (only === this.only) return;
     this.only = only; this._votes = {};
-    if (this.step === "games") this._publish();
+    if (this._voting) this._publish();
   }
   handleVote(user, key) {
     if (this.step !== "games" || !this._games().some(g => g.key === key)) return;
@@ -173,7 +175,7 @@ export class LobbyApp extends foundry.applications.api.ApplicationV2 {
   }
 
   _launch({ Game, variant }) {
-    this._votes = {};
+    this._votes = {}; this._voting = false; this.only = "";
     new Game().startGame({ players: this._players, variant });
     bus.openTable(Game.KIND);
     bus.emit("OPEN_TABLE", { kind: Game.KIND });

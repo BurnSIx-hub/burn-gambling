@@ -30,6 +30,8 @@ export class DleGame {
     this.S.source ??= "world";             // партия начата до обновления модуля
     for (const p of this.S.players) p.busy = false;
     bus.game = this;
+    // Библиотеку читал ГМ, который ушёл или перезагрузился: читаем заново
+    if (this.S.lib?.busy) { this.S.lib.busy = false; setTimeout(() => { if (bus.game === this) this._look(true); }, 0); }
   }
 
   push() { bus.sendState(this); }
@@ -85,7 +87,7 @@ export class DleGame {
     try { lib.n = (await readLibrary(lib.path, fresh)).length; }
     catch (err) { lib.error = err.key ?? "DLE.LibClosed"; if (!err.key) console.error("burn-gambling | библиотека не прочитана", err); }
     lib.busy = false;
-    if (S.lib === lib) this.push();
+    if (S.lib === lib && S.source === "library") this.push();
   }
   /** Помощнику мастера настройки мира могут быть закрыты: выбор тогда просто не запомнится на следующий раз. */
   async _remember(key, value) {
