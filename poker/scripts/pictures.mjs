@@ -8,7 +8,7 @@ import { randomInt } from "../../scripts/rand.mjs";
 
 /** Без видеокарты: загрузка большого арта в неё задержала бы кадры всей игры. */
 const CPU = { willReadFrequently: true };
-const ZOOM = [.15, .21, .3, .42, .6, .85], OUT = 320;
+const OUT = 320;
 
 async function loadImage(src) {
   const res = await fetch(src, { signal: AbortSignal.timeout(15000) });
@@ -43,8 +43,8 @@ function pickSpot(img, side) {
   return spots[randomInt(15)];
 }
 
-/** Всё более широкие кадры вокруг одного места: [адрес данных, …]. */
-export async function cutImage(src, zoom = ZOOM) {
+/** Кадры вокруг одного места, zoom — доли картинки: [адрес данных, …]. */
+export async function cutImage(src, zoom) {
   const img = await loadImage(src), W = img.width, H = img.height, m = Math.min(W, H);
   try {
     const spot = pickSpot(img, m * zoom[0]), out = [];
@@ -55,6 +55,40 @@ export async function cutImage(src, zoom = ZOOM) {
       x.fillStyle = "#1a120c"; x.fillRect(0, 0, OUT, OUT);
       x.drawImage(img, clamp(spot.x, W), clamp(spot.y, H), s, s, 0, 0, OUT, OUT);
       out.push(await toDataURL(await c.convertToBlob({ type: "image/webp", quality: .82 })));
+    }
+    return out;
+  } finally { img.close(); }
+}
+
+/** Картинка целиком, но из крупных квадратов; steps — сколько их по длинной стороне: [адрес данных, …]. */
+export async function pixelate(src, steps) {
+  const img = await loadImage(src);
+  try {
+    // Прозрачные поля отрезаем: иначе мелкой фигуре досталось бы два-три квадрата
+    const k = Math.min(1, 512 / Math.max(img.width, img.height));
+    let w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+    const c = new OffscreenCanvas(w, h), x = c.getContext("2d", CPU);
+    x.imageSmoothingQuality = "high";
+    x.drawImage(img, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data, W = w;
+    let l = w, t = h, r = -1, b = -1;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (d[(j * w + i) * 4 + 3] > 20) { l = Math.min(l, i); r = Math.max(r, i); t = Math.min(t, j); b = j; }
+    if (r < 0) throw new Error(`empty image: ${src}`);
+    w = r - l + 1; h = b - t + 1;
+    const out = [];
+    for (const n of steps) {
+      const side = Math.max(w, h) / n, nx = Math.max(1, Math.round(w / side)), ny = Math.max(1, Math.round(h / side));
+      const small = new OffscreenCanvas(nx, ny), y = small.getContext("2d", CPU), px = y.createImageData(nx, ny);
+      // Среднее по квадрату считаем сами: так цвет одинаков во всех браузерах
+      for (let q = 0; q < ny; q++) for (let p = 0; p < nx; p++) {
+        const x0 = l + Math.floor(p * w / nx), x1 = l + Math.max(Math.floor((p + 1) * w / nx), Math.floor(p * w / nx) + 1);
+        const y0 = t + Math.floor(q * h / ny), y1 = t + Math.max(Math.floor((q + 1) * h / ny), Math.floor(q * h / ny) + 1);
+        let R = 0, G = 0, B = 0, A = 0;
+        for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { const o = (j * W + i) * 4, a = d[o + 3]; R += d[o] * a; G += d[o + 1] * a; B += d[o + 2] * a; A += a; }
+        if (A) px.data.set([R / A, G / A, B / A, A / ((x1 - x0) * (y1 - y0))], (q * nx + p) * 4);
+      }
+      y.putImageData(px, 0, 0);
+      out.push(await toDataURL(await small.convertToBlob({ type: "image/png" })));
     }
     return out;
   } finally { img.close(); }

@@ -16,6 +16,12 @@ const CARDS = [
     run: () => game.burnGambling?.openCards?.()
   },
   {
+    id: "dle",
+    title: "POKER.DLE.Title",
+    icon: "fa-solid fa-person-circle-question",
+    run: () => game.burnGambling?.openDle?.()
+  },
+  {
     id: "racing",
     title: "HORSERACING.WindowTitle",
     icon: "fa-solid fa-horse",

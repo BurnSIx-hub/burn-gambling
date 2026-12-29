@@ -25,6 +25,7 @@ const GAMES = [
 
 export class LobbyApp extends foundry.applications.api.ApplicationV2 {
   step     = "players";   // players | games
+  only     = "";          // вид игр, открытый своей плиткой в BurnHub ("dle"); пусто — все
   _players = [];
   _votes   = {};          // { userId: gameKey }, ведёт ГМ и рассылает всем
 
@@ -38,12 +39,17 @@ export class LobbyApp extends foundry.applications.api.ApplicationV2 {
   async _renderHTML() { return makeRoot(); }
   _replaceHTML(result, content) { content.replaceChildren(result); this.draw(); }
   _root() { return this.element?.querySelector("#poker-root") ?? null; }
+  _onClose(options) { super._onClose(options); this.only = ""; }
 
-  publicState() { return { step: this.step, votes: this._votes }; }
+  _games() { return this.only ? GAMES.filter(g => g.Game.KIND === this.only) : GAMES; }
+  get title() { return this.only === "dle" ? L("DLE.Title") : super.title; }
+  _heading() { return this.only === "dle" ? `⚜ ${L("DLE.Title")} ⚜` : L("Lobby.Title"); }
+
+  publicState() { return { step: this.step, votes: this._votes, only: this.only }; }
   /** Состояние голосования от ГМа. */
-  receive({ step, votes }) {
+  receive({ step, votes, only = "" }) {
     if (game.user.isGM) return;
-    this.step = step; this._votes = votes;
+    this.step = step; this._votes = votes; this.only = only;
     this.draw();
   }
   /** ГМ перешёл к другому шагу. */
@@ -52,8 +58,14 @@ export class LobbyApp extends foundry.applications.api.ApplicationV2 {
     this.step = step;
     this.draw();
   }
+  /** ГМ открыл другую плитку: при идущем голосовании список игр меняется у всех. */
+  setOnly(only) {
+    if (only === this.only) return;
+    this.only = only; this._votes = {};
+    if (this.step === "games") this._publish();
+  }
   handleVote(user, key) {
-    if (this.step !== "games" || !GAMES.some(g => g.key === key)) return;
+    if (this.step !== "games" || !this._games().some(g => g.key === key)) return;
     this._votes[user.id] = key;
     this._publish();
   }
@@ -61,10 +73,11 @@ export class LobbyApp extends foundry.applications.api.ApplicationV2 {
 
   draw() {
     const root = this._root(); if (!root) return;
+    if (this.window?.title) this.window.title.textContent = this.title;
     if (this.step === "games") this._drawGames(root);
     else if (game.user.isGM) this._drawPlayers(root);
     else root.innerHTML = `
-      <div id="poker-title">${L("Lobby.Title")}</div>
+      <div id="poker-title">${this._heading()}</div>
       ${this._backHTML()}
       <div class="wait-screen">
         <div class="ws">${L("Lobby.WaitingGM")}</div>
@@ -87,7 +100,7 @@ export class LobbyApp extends foundry.applications.api.ApplicationV2 {
       </label>`).join("") || `<div class="hint">${L("Lobby.NoNpcs")}</div>`;
 
     root.innerHTML = `
-      <div id="poker-title">${L("Lobby.Title")}<span class="gm-badge">GM</span></div>
+      <div id="poker-title">${this._heading()}<span class="gm-badge">GM</span></div>
       ${this._backHTML()}
       <div class="setup-hint">
         ${L("Lobby.SetupHint")}<br>
@@ -128,7 +141,7 @@ export class LobbyApp extends foundry.applications.api.ApplicationV2 {
 
   _drawGames(root) {
     const isGM = game.user.isGM, mine = this._votes[game.user.id];
-    const cards = GAMES.map(g => {
+    const cards = this._games().map(g => {
       const voters = Object.entries(this._votes).filter(([, k]) => k === g.key).map(([id]) => esc(game.users.get(id)?.name ?? "?"));
       const voted = !isGM && mine === g.key;
       const hint = isGM ? ["gm", "Lobby.Start"] : voted ? ["voted", "Lobby.Voted"] : ["", "Lobby.Vote"];

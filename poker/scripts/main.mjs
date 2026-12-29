@@ -166,7 +166,7 @@ const FROM_GM = {
   },
   NO_TABLE(_data, sender) { noTable(sender); },
   OPEN_TABLE({ kind }) { bus.lobby?.receive({ step: "players", votes: {} }); bus.openTable(kind); },
-  OPEN_LOBBY(data) { bus.openLobby(); bus.lobby.receive(data); },
+  OPEN_LOBBY(data) { (bus.lobby ??= new LobbyApp()).receive(data); bus.openLobby(); },   // сперва состояние: заголовок окна пишется при открытии
   LOBBY_STATE(data) { bus.lobby?.receive(data); },
   DLE_POOL(data) { bus.apps.dle?.setPool(data); },
   PLAY_SOUND({ name }) { if (/^\w+\.mp3$/.test(name)) playLocal(name); },
@@ -196,7 +196,12 @@ bus.openTable = (kind) => {
   bus.lobby?.close();
   (bus.apps[kind] ?? new TABLES[kind].App()).render({ force: true });
 };
-bus.openLobby = () => (bus.lobby ??= new LobbyApp()).render({ force: true });
+/** only — показать игры одного вида ("dle"), "" — все; без него всё как было. Выбирает ГМ, игрокам приходит от него. */
+bus.openLobby = (only) => {
+  bus.lobby ??= new LobbyApp();
+  if (game.user.isGM && only !== undefined) bus.lobby.setOnly(only);
+  return bus.lobby.render({ force: true });
+};
 bus.openLobbyForAll = (step) => {
   bus.openLobby();
   if (step) bus.lobby.setStep(step);
@@ -231,7 +236,9 @@ Hooks.once("init", () => {
 
 Hooks.once("ready", () => {
   game.burnGambling ??= {};
-  game.burnGambling.openCards = () => bus.openLobby();
+  game.burnGambling.openCards = () => bus.openLobby("");
+  // Идёт партия — сразу к столу, иначе к выбору загадки
+  game.burnGambling.openDle = () => liveTable()?.kind === "dle" ? bus.openTable("dle") : bus.openLobby("dle");
   game.socket.on(SOCKET_NAME, onMessage);
   if (game.user.isGM) askGMs();
   else bus.emit("SYNC");

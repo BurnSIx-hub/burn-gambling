@@ -190,7 +190,7 @@ export class DleApp extends TableApp {
   /** Загадка: закрытая карта, картина в раме или свиток. */
   _riddleHTML(S, p, c, plays) {
     if (S.mode === "classic") return this._back();
-    if (S.mode === "splash") return `<div class="dle-frame">${c.crop ? `<img src="${esc(c.crop)}" alt="">` : `<span>?</span>`}</div>`;
+    if (S.mode === "splash") return `<div class="dle-frame px">${c.crop ? `<img src="${esc(c.crop)}" alt="">` : `<span>?</span>`}</div>`;
     if (!plays) return `<div class="dle-scroll"><h3>?</h3></div>`;
     return `<div class="dle-scroll">
       ${c.img ? `<div class="dle-bezel"><img src="${esc(c.img)}" alt=""></div>` : ""}

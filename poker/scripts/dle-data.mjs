@@ -10,13 +10,16 @@ import { MODULE_ID, L, LF, shuffle } from "./bus.mjs";
 import { offThread } from "./thumb.mjs";
 import { randomInt } from "../../scripts/rand.mjs";
 
-/** tries — сколько попыток у игрока. */
+/** Сколько квадратов по длинной стороне арта на каждой попытке: чем их больше, тем легче узнать. */
+const PIXELS = [8, 12, 16, 24, 32, 48];
+
 /** Строка с номером попытки; по-русски «со 2-й», а не «с 2-й». */
 export const nth = (key, data) => LF(key, data).replace(/(?<!\p{L})([Сс]) 2-й/gu, "$1о 2-й");
 
+/** tries — сколько попыток у игрока. */
 export const MODES = {
   classic: { icon: "🐉", name: "DleClassic", tries: 10 },
-  splash:  { icon: "🖼", name: "DleSplash",  tries: 6 },
+  splash:  { icon: "🖼", name: "DleSplash",  tries: PIXELS.length },
   ability: { icon: "✨", name: "DleAbility", tries: 6 },
 };
 
@@ -225,8 +228,9 @@ async function pickAbility(chars, mobs, counts, pack) {
 }
 export async function guessHasAbility(id, pack, key) { return hasAbility(await loadOwner(id, pack), key); }
 
-/** Кусочки режет ГМ и рассылает готовыми: по пути к файлу ответ узнали бы из консоли. */
+/** Подсказки-картинки готовит ГМ и рассылает готовыми: по пути к файлу ответ узнали бы из консоли. */
 const cutImage = (src, zoom) => offThread("cutImage", src, zoom);
+const pixelate = (src) => offThread("pixelate", src, PIXELS);
 
 // ── Загадка ───────────────────────────────────────────────────
 const slim = ({ id, name, img }) => ({ id, name, img });
@@ -252,7 +256,7 @@ export async function makeRiddle(mode, used, seated = []) {
     if (world.length < 4) return { error: "DLE.FewActors" };
     const hidden = world.filter(e => !seated.includes(e.id)), fresh = hidden.filter(e => !used.includes(e.id));
     for (const e of shuffle([...(fresh.length ? fresh : hidden.length ? hidden : world)]).slice(0, 12)) {
-      try { return { pack, pool: world.map(slim), cols: [], facts: [], secret: e, crops: await cutImage(e.img) }; }
+      try { return { pack, pool: world.map(slim), cols: [], facts: [], secret: e, crops: await pixelate(e.img) }; }
       catch (err) { console.warn(`burn-gambling | ${e.name}: картинка не годится`, err); }
     }
     return { error: "DLE.NoImages" };
