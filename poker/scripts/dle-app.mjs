@@ -129,16 +129,38 @@ export class DleApp extends TableApp {
     const modes = Object.entries(MODES).map(([k, m]) => `<${gm ? `button type="button" data-mode="${k}"` : "div"} class="dle-pickmode${k === S.mode ? " on" : ""}">
       <span class="dle-look">${look[k]}</span><b>${L(`Game.${m.name}`)}</b></${gm ? "button" : "div"}>`).join("");
     const unit = isCurrencyMode(S.stakes) ? L(`Cur.${S.stakes.key}`) : "";
-    return this._shell(S, `<div class="dle-prep">
+    return this._shell(S, `<div class="dle-prep${gm && S.mode === "splash" && S.source === "library" ? " snug" : ""}">
       <div class="dle-modes">${modes}</div>
-      <p class="dle-note">${L(`DLE.Prep_${S.mode}`)}<br>${L("DLE.Prep_bank")}</p>
+      ${gm && S.mode === "splash" ? this._sourceHTML(S) : ""}
+      <p class="dle-note">${L(`DLE.Prep_${S.mode === "splash" && S.source === "library" ? "library" : S.mode}`)}<br>${L("DLE.Prep_bank")}</p>
       ${gm ? `<div class="dle-start"><label><img src="modules/burn-gambling/poker/assets/table/coin.webp" alt="">${L("DLE.Ante")}
           <input type="text" id="dle-ante" data-keep="ante" inputmode="numeric" value="${S.ante}">${unit}</label>
         <button type="button" id="dle-begin" class="g">${L("DLE.Begin")}</button></div>` : `<p class="dle-soon">${L("DLE.WaitPrep")}</p>`}
     </div>`, "", gm ? `<button type="button" id="dle-lobby">${L("DLE.ChangeGame")}</button>` : "");
   }
 
+  /** Откуда картинки. Для своей библиотеки — её адрес и сколько в ней нашлось. */
+  _sourceHTML(S) {
+    const own = S.source === "library", lib = S.lib ?? {};
+    const tabs = [["world", "FromWorld"], ["library", "FromLibrary"]].map(([k, t]) => `<button type="button" class="dle-tab${k === S.source ? " on" : ""}" data-source="${k}">${L(`DLE.${t}`)}</button>`).join("");
+    const state = lib.busy ? L("DLE.LibBusy") : lib.error ? L(lib.error) : lib.n ? LF("DLE.LibCount", { n: lib.n }) : L("DLE.LibNone");
+    return `<div class="dle-source"><div class="dle-tabs">${tabs}</div>${own ? `<div class="dle-lib">
+        <input type="text" id="dle-lib" data-keep="lib" autocomplete="off" spellcheck="false" placeholder="${L("DLE.LibPath")}" aria-label="${L("DLE.LibPath")}" value="${esc(lib.path ?? "")}">
+        <button type="button" id="dle-folder" data-tooltip="${L("DLE.LibFolder")}" aria-label="${L("DLE.LibFolder")}"><i class="fa-solid fa-folder-open"></i></button>
+        <button type="button" id="dle-reread" data-tooltip="${L("DLE.LibReread")}" aria-label="${L("DLE.LibReread")}" ${lib.busy ? "disabled" : ""}><i class="fa-solid fa-rotate"></i></button>
+      </div><small class="${lib.error ? "bad" : ""}">${state}</small>` : ""}</div>`;
+  }
+
   _bindPrep(root) {
+    this._on(root, "[data-source]", "setSource", b => ({ source: b.dataset.source }));
+    const lib = root.querySelector("#dle-lib"), send = () => this._request("setLibrary", { path: lib.value });
+    lib?.addEventListener("change", send);
+    lib?.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); lib.blur(); } });
+    root.querySelector("#dle-reread")?.addEventListener("click", send);
+    root.querySelector("#dle-folder")?.addEventListener("click", () => {
+      const pick = (path) => { const el = this._root()?.querySelector("#dle-lib"); if (el) el.value = path; this._request("setLibrary", { path }); };
+      new foundry.applications.apps.FilePicker.implementation({ type: "folder", current: /^https?:|^github/i.test(lib.value) ? "" : lib.value, callback: pick }).render({ force: true });
+    });
     this._on(root, ".dle-pickmode", "setMode", b => ({ mode: b.dataset.mode }));
     this._on(root, "#dle-begin", "begin", () => {
       const raw = root.querySelector("#dle-ante").value.trim(), ante = raw === "" || Number(raw) === 0 ? 0 : parseAmount(raw);

@@ -8,6 +8,7 @@
 
 import { MODULE_ID, L, LF, shuffle } from "./bus.mjs";
 import { offThread } from "./thumb.mjs";
+import { readLibrary } from "./dle-library.mjs";
 import { randomInt } from "../../scripts/rand.mjs";
 
 /** Сколько квадратов по длинной стороне арта на каждой попытке: чем их больше, тем легче узнать. */
@@ -238,8 +239,9 @@ const slim = ({ id, name, img }) => ({ id, name, img });
 /**
  * Новая загадка: { pool, cols, facts, secret, crops }. Причина отказа — ключ POKER.DLE.*.
  * used — кого уже загадывали за эту партию, seated — кто сидит за столом: их портреты у всех на виду.
+ * library — адрес своей библиотеки картинок; null — загадываем персонажей мира.
  */
-export async function makeRiddle(mode, used, seated = []) {
+export async function makeRiddle(mode, used, seated = [], library = null) {
   const pack = packId(mode);
   if (mode === "classic") {
     const beasts = await monsters(pack);
@@ -250,6 +252,15 @@ export async function makeRiddle(mode, used, seated = []) {
     const doc = await loadOwner(secret.id, pack), list = doc ? abilities(doc, ["feat"]) : [];
     const ability = list.length ? mask(plainName(list[randomInt(list.length)].name), secret.name) : "";
     return { pack, pool: beasts.map(slim), cols: columns(beasts), facts: beasts, secret: { ...secret, hint: ability }, crops };
+  }
+  if (mode === "splash" && library !== null) {
+    const list = await readLibrary(library), fresh = list.filter(e => !used.includes(e.id));
+    for (const e of shuffle([...(fresh.length ? fresh : list)]).slice(0, 6)) {
+      const img = e.imgs[randomInt(e.imgs.length)];
+      try { return { pack, pool: list.map(({ id, name }) => ({ id, name })), cols: [], facts: [], secret: { id: e.id, name: e.name, img }, crops: await pixelate(img) }; }
+      catch (err) { console.warn(`burn-gambling | ${e.name}: картинка не годится`, err); }
+    }
+    return { error: "DLE.NoImages" };
   }
   const world = await worldPool();
   if (mode === "splash") {

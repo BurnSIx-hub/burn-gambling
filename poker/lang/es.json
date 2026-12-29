@@ -519,5 +519,17 @@
   "POKER.DLE.LogFound": "¡{name} acierta en el intento {n}!",
   "POKER.DLE.LogAnswer": "Respuesta: {name}",
   "POKER.DLE.LogWin": "{name} se lleva {n}",
-  "POKER.DLE.LogNobody": "Nadie acertó. Cada uno conserva su apuesta"
+  "POKER.DLE.LogNobody": "Nadie acertó. Cada uno conserva su apuesta",
+  "POKER.DLE.FromWorld": "Conocidos por el grupo",
+  "POKER.DLE.FromLibrary": "Mi biblioteca",
+  "POKER.DLE.Prep_library": "En el retrato hay un personaje de la biblioteca del DJ.<br>La imagen se ve más nítida con cada intento.",
+  "POKER.DLE.LibPath": "Carpeta o enlace de GitHub",
+  "POKER.DLE.LibFolder": "Elegir carpeta",
+  "POKER.DLE.LibReread": "Volver a leer",
+  "POKER.DLE.LibBusy": "Leyendo la biblioteca…",
+  "POKER.DLE.LibCount": "Personajes: {n}",
+  "POKER.DLE.LibNone": "Indica una carpeta o un enlace de GitHub",
+  "POKER.DLE.LibClosed": "No se pudo abrir la biblioteca. Revisa la dirección; el repositorio de GitHub debe ser público",
+  "POKER.DLE.LibLimit": "GitHub pide esperar: demasiadas peticiones en esta hora",
+  "POKER.DLE.LibFew": "La biblioteca tiene menos de cuatro personajes"
 }

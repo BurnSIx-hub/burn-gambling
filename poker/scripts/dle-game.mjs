@@ -8,10 +8,13 @@
 import { MODULE_ID, bus, L, LF, r2, seatNotify } from "./bus.mjs";
 import { getStakesConfig, isCurrencyMode, getActorFunds, startingFunds, settleFunds, splitAmount, toUnit, fmt } from "./currency.mjs";
 import { MODES, makeRiddle, nth, tile, guessHasAbility } from "./dle-data.mjs";
+import { readLibrary } from "./dle-library.mjs";
 
 const dleInitialState = () => ({
   phase: "setup",          // setup | prep | loading | playing | result
   mode: "classic", tries: 0,
+  source: "world",         // откуда картинки: world | library
+  lib: null,               // своя библиотека: { path, busy, n, error }; игрокам не уходит
   stakes: { mode: "none", key: "gp", stack: 1000 },
   ante: 0, pot: 0, roundNum: 0,
   players: [], log: [],
@@ -24,6 +27,7 @@ export class DleGame {
     this.S = state ?? dleInitialState();
     // Загадку готовил ГМ, который ушёл или перезагрузился: начинаем с выбора
     if (this.S.phase === "loading") this.S.phase = "prep";
+    this.S.source ??= "world";             // партия начата до обновления модуля
     for (const p of this.S.players) p.busy = false;
     bus.game = this;
   }
@@ -37,12 +41,15 @@ export class DleGame {
     S.stakes = getStakesConfig();
     S.mode = Object.hasOwn(MODES, variant) ? variant : "classic";
     S.ante = game.settings.get(MODULE_ID, "dleAnte");
+    S.source = game.settings.get(MODULE_ID, "dleSource") === "library" ? "library" : "world";
+    S.lib = { path: game.settings.get(MODULE_ID, "dleLibrary") };
     S.players = players.map(({ actorId, userId }) => {
       const actor = game.actors.get(actorId);
       return { name: actor?.name ?? L("P.Player"), actorId, userId, platinum: startingFunds(actor, S.stakes), ...this._clean() };
     });
     S.phase = "prep";
     this.push();
+    if (S.mode === "splash") this._look();
   }
   _clean() { return { rows: [], misses: 0, found: false, done: false, sittingOut: false, isWinner: false, result: "", busy: false }; }
 
@@ -51,6 +58,38 @@ export class DleGame {
     const S = this.S;
     if (S.phase !== "prep" || !Object.hasOwn(MODES, mode)) return;
     S.mode = mode; this.push();
+    if (mode === "splash") this._look();
+  }
+  /** Чьи картинки загадывать: тех, кого встречала партия, или из своей библиотеки. */
+  setSource({ source }) {
+    const S = this.S;
+    if (S.phase !== "prep" || !["world", "library"].includes(source)) return;
+    S.source = source; this.push();
+    this._remember("dleSource", source);
+    this._look();
+  }
+  /** Адрес своей библиотеки. Тот же самый — перечитать заново: в неё могли добавить картинок. */
+  setLibrary({ path }) {
+    const S = this.S;
+    if (S.phase !== "prep" || typeof path !== "string") return;
+    S.lib = { path: path.trim() };
+    this._remember("dleLibrary", S.lib.path);
+    this.push();
+    this._look(true);
+  }
+  /** Сколько в библиотеке персонажей или почему она не открылась. */
+  async _look(fresh = false) {
+    const S = this.S, lib = S.lib;
+    if (S.source !== "library" || !lib?.path || (lib.n && !fresh)) return;
+    Object.assign(lib, { busy: true, n: 0, error: "" }); this.push();
+    try { lib.n = (await readLibrary(lib.path, fresh)).length; }
+    catch (err) { lib.error = err.key ?? "DLE.LibClosed"; if (!err.key) console.error("burn-gambling | библиотека не прочитана", err); }
+    lib.busy = false;
+    if (S.lib === lib) this.push();
+  }
+  /** Помощнику мастера настройки мира могут быть закрыты: выбор тогда просто не запомнится на следующий раз. */
+  async _remember(key, value) {
+    try { await game.settings.set(MODULE_ID, key, value); } catch (err) { console.warn(`burn-gambling | ${key} не запомнен`, err); }
   }
   toPrep() { if (this.S.phase === "result") { this.S.phase = "prep"; this.push(); } }
 
@@ -63,8 +102,7 @@ export class DleGame {
     await this._saved;
     if (ante !== undefined) {
       S.ante = toUnit(Math.max(0, Number(ante) || 0), S.stakes);
-      // Помощнику мастера настройки мира могут быть закрыты: взнос тогда просто не запомнится на следующий раз
-      try { await game.settings.set(MODULE_ID, "dleAnte", S.ante); } catch (err) { console.warn("burn-gambling | взнос не запомнен", err); }
+      await this._remember("dleAnte", S.ante);
     }
     const stop = (msg) => { if (bus.game !== this) return; ui.notifications.warn(msg); S.phase = "prep"; this.push(); };
     for (const p of S.players) {
@@ -76,8 +114,8 @@ export class DleGame {
     if (inGame.length < 2) return stop(L("Stakes.TooFewWithFunds"));
 
     let riddle;
-    try { riddle = await makeRiddle(S.mode, S.used, S.players.map(p => p.actorId)); }
-    catch (err) { console.error("burn-gambling | загадка не собралась", err); riddle = { error: "DLE.Broken" }; }
+    try { riddle = await makeRiddle(S.mode, S.used, S.players.map(p => p.actorId), S.source === "library" ? S.lib?.path ?? "" : null); }
+    catch (err) { if (!err.key) console.error("burn-gambling | загадка не собралась", err); riddle = { error: err.key ?? "DLE.Broken" }; }
     if (bus.game !== this) return;       // пока готовили, стол занял другой
     if (riddle.error) return stop(L(riddle.error));
 

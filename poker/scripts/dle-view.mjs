@@ -19,7 +19,7 @@ const blind = (r) => ({ hit: r.hit, tiles: r.tiles.map(t => ({ t: t.t })) });
 
 export function dleView(S, owns) {
   const over = S.phase === "result", V = { ...S };
-  for (const k of ["pool", "facts", "secret", "crops", "used", "pack"]) delete V[k];
+  for (const k of ["pool", "facts", "secret", "crops", "used", "pack", "lib"]) delete V[k];
   V.reveal = over && S.secret ? { name: S.secret.name, img: S.secret.img, ability: S.secret.ability?.name } : null;
   V.players = S.players.map((p, i) => {
     if (owns(i)) return S.secret && !p.sittingOut ? { ...p, clue: clueFor(S, p) } : p;

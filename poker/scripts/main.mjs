@@ -35,7 +35,7 @@ const TABLES = {
     playCard: SEAT, drawCard: SEAT, chooseColor: SEAT, sayUno: SEAT, catchUno: SEAT,
     swapHands: SEAT, challengeWild4: SEAT, quitGame: SEAT, rematch: GM } },
   dle: { App: DleApp, Game: DleGame, methods: {
-    guess: SEAT, setMode: GM, toPrep: GM, begin: GM, finishRound: GM } },
+    guess: SEAT, setMode: GM, setSource: GM, setLibrary: GM, toPrep: GM, begin: GM, finishRound: GM } },
 };
 
 // ── Сообщения ─────────────────────────────────────────────────

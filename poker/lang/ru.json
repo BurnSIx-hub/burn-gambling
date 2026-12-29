@@ -519,5 +519,17 @@
   "POKER.DLE.LogWin": "{name} забирает {n}",
   "POKER.DLE.LogNobody": "Никто не угадал. Взносы остаются у игроков",
   "POKER.DLE.Prep_bank": "Банк берёт тот, кому хватило меньше попыток. Ничья делит банк.<br>Никто не угадал? Взносы остаются у игроков.",
-  "POKER.DLE.OneShot": "Критическая удача!"
+  "POKER.DLE.OneShot": "Критическая удача!",
+  "POKER.DLE.FromWorld": "Кого встречала партия",
+  "POKER.DLE.FromLibrary": "Своя библиотека",
+  "POKER.DLE.Prep_library": "На портрете персонаж из библиотеки Мастера.<br>С каждой попыткой картинка становится чётче.",
+  "POKER.DLE.LibPath": "Папка или ссылка на GitHub",
+  "POKER.DLE.LibFolder": "Выбрать папку",
+  "POKER.DLE.LibReread": "Перечитать",
+  "POKER.DLE.LibBusy": "Читаем библиотеку…",
+  "POKER.DLE.LibCount": "Персонажей: {n}",
+  "POKER.DLE.LibNone": "Укажи папку или ссылку на GitHub",
+  "POKER.DLE.LibClosed": "Библиотека не открылась. Проверь адрес; репозиторий на GitHub должен быть открытым",
+  "POKER.DLE.LibLimit": "GitHub просит подождать: слишком много запросов за час",
+  "POKER.DLE.LibFew": "В библиотеке меньше четырёх персонажей"
 }

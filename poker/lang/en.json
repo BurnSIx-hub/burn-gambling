@@ -519,5 +519,17 @@
   "POKER.DLE.LogFound": "{name} got it on guess {n}!",
   "POKER.DLE.LogAnswer": "Answer: {name}",
   "POKER.DLE.LogWin": "{name} takes {n}",
-  "POKER.DLE.LogNobody": "Nobody got it. Everyone keeps their ante"
+  "POKER.DLE.LogNobody": "Nobody got it. Everyone keeps their ante",
+  "POKER.DLE.FromWorld": "Met by the party",
+  "POKER.DLE.FromLibrary": "My library",
+  "POKER.DLE.Prep_library": "The portrait shows a character from the GM's library.<br>The picture gets sharper with every guess.",
+  "POKER.DLE.LibPath": "Folder or GitHub link",
+  "POKER.DLE.LibFolder": "Choose a folder",
+  "POKER.DLE.LibReread": "Reload",
+  "POKER.DLE.LibBusy": "Reading the library…",
+  "POKER.DLE.LibCount": "Characters: {n}",
+  "POKER.DLE.LibNone": "Enter a folder or a GitHub link",
+  "POKER.DLE.LibClosed": "Couldn't open the library. Check the address; a GitHub repository must be public",
+  "POKER.DLE.LibLimit": "GitHub asks to wait: too many requests this hour",
+  "POKER.DLE.LibFew": "The library has fewer than four characters"
 }
