@@ -9,7 +9,7 @@
   "description": "Азартные игры в одном модуле-картотеке: карточные игры (бывший poker-table-vtt) и скачки-тотализатор (бывший horse-racing). Настройки прежних модулей подхватываются автоматически.",
   "authors": [
     {
-      "name": "Vyazn & Claude"
+      "name": "Burn Six & Claude"
     }
   ],
   "url": "https://github.com/BurnSIx-hub/burn-gambling",

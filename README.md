@@ -116,4 +116,4 @@ Pacifico) распространяются по SIL Open Font License 1.1 — с
 [NOTICE.md](NOTICE.md).
 
 ---
-Автор: Vyazn & Claude
+Автор: Burn Six & Claude
