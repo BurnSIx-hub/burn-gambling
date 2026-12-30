@@ -27,7 +27,7 @@ Red Wave, Stained Glass) are original Blender renders made for this module.
 
 ## Guess Who table
 
-The table props in `poker/assets/dle/` (frame, scroll, tiles, seals, leather,
+The table props in `poker/assets/dle/` (frame, tiles, seals, leather,
 felt and others) are original Blender renders made for this module. The scripts
 that render them are in `tools/dle/` of the repository.
 

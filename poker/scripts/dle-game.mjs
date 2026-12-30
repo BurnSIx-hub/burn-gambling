@@ -1,13 +1,13 @@
 // ============================================================
 // Card Games VTT — scripts/dle-game.mjs
-// «Угадай, кто» по мотивам Loldle: классика, картинка, способность.
+// «Угадай, кто» по мотивам Loldle: классика и картинка.
 // Все угадывают одного и того же, каждый на своей доске. Меньше
 // промахов — банк твой; поровну — делится; никто — ставки целы.
 // ============================================================
 
 import { MODULE_ID, bus, L, LF, r2, seatNotify } from "./bus.mjs";
 import { getStakesConfig, isCurrencyMode, getActorFunds, startingFunds, settleFunds, splitAmount, toUnit, fmt } from "./currency.mjs";
-import { MODES, makeRiddle, nth, tile, guessHasAbility } from "./dle-data.mjs";
+import { MODES, makeRiddle, nth, tile } from "./dle-data.mjs";
 import { readLibrary } from "./dle-library.mjs";
 
 const dleInitialState = () => ({
@@ -18,7 +18,7 @@ const dleInitialState = () => ({
   stakes: { mode: "none", key: "gp", stack: 1000 },
   ante: 0, pot: 0, roundNum: 0,
   players: [], log: [],
-  pool: [], poolKey: "", cols: [], facts: [], secret: null, crops: [], pack: "", used: [],
+  pool: [], poolKey: "", cols: [], facts: [], secret: null, crops: [], used: [],
 });
 
 export class DleGame {
@@ -27,8 +27,9 @@ export class DleGame {
     this.S = state ?? dleInitialState();
     // Загадку готовил ГМ, который ушёл или перезагрузился: начинаем с выбора
     if (this.S.phase === "loading") this.S.phase = "prep";
-    this.S.source ??= "world";             // партия начата до обновления модуля
-    for (const p of this.S.players) p.busy = false;
+    // Партия начата до обновления модуля
+    this.S.source ??= "world";
+    if (!Object.hasOwn(MODES, this.S.mode)) { this.S.mode = "classic"; if (this.S.phase !== "setup") this.S.phase = "prep"; }
     bus.game = this;
     // Библиотеку читал ГМ, который ушёл или перезагрузился: читаем заново
     if (this.S.lib?.busy) { this.S.lib.busy = false; setTimeout(() => { if (bus.game === this) this._look(true); }, 0); }
@@ -53,7 +54,7 @@ export class DleGame {
     this.push();
     if (S.mode === "splash") this._look();
   }
-  _clean() { return { rows: [], misses: 0, found: false, done: false, sittingOut: false, isWinner: false, result: "", busy: false }; }
+  _clean() { return { rows: [], misses: 0, found: false, done: false, sittingOut: false, isWinner: false, result: "" }; }
 
   /** ГМ выбрал другой режим, не выходя в лобби. */
   setMode({ mode }) {
@@ -116,7 +117,7 @@ export class DleGame {
     if (inGame.length < 2) return stop(L("Stakes.TooFewWithFunds"));
 
     let riddle;
-    try { riddle = await makeRiddle(S.mode, S.used, S.players.map(p => p.actorId), S.source === "library" ? S.lib?.path ?? "" : null); }
+    try { riddle = await makeRiddle(S.mode, S.used, S.players.map(p => p.actorId), S.mode === "splash" && S.source === "library" ? S.lib?.path ?? "" : null); }
     catch (err) { if (!err.key) console.error("burn-gambling | загадка не собралась", err); riddle = { error: err.key ?? "DLE.Broken" }; }
     if (bus.game !== this) return;       // пока готовили, стол занял другой
     if (riddle.error) return stop(L(riddle.error));
@@ -134,22 +135,16 @@ export class DleGame {
     this.push();
   }
 
-  async guess({ playerIdx, id }) {
+  guess({ playerIdx, id }) {
     const S = this.S, p = S.players[playerIdx], g = typeof id === "string" && S.pool.find(e => e.id === id);
-    if (S.phase !== "playing" || !p || p.done || p.busy || !g) return;
+    if (S.phase !== "playing" || !p || p.done || !g) return;
     if (p.rows.some(r => r.id === id)) return seatNotify("DLE.Already", { name: g.name });
     let hit = g.id === S.secret.id, tiles = [];
     if (S.mode === "classic") {
       const f = S.facts.find(m => m.id === id);
       tiles = S.cols.map(c => tile(c, f, S.secret));
     } else {
-      if (S.mode === "splash") hit ||= g.img === S.secret.img;     // одно лицо под двумя именами
-      else if (!hit) {
-        const key = S.poolKey;
-        p.busy = true;
-        try { hit = await guessHasAbility(id, S.pack, S.secret.ability.key); } finally { p.busy = false; }
-        if (bus.game !== this || S.phase !== "playing" || S.poolKey !== key || p.done) return;
-      }
+      hit ||= !!g.img && g.img === S.secret.img;     // одно лицо под двумя именами
       tiles = [{ t: hit ? "=" : "x" }];
     }
     p.rows.unshift({ id, name: g.name, img: S.mode === "splash" ? "" : g.img, tiles, hit });

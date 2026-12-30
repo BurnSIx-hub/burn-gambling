@@ -1,7 +1,7 @@
 // ============================================================
 // Card Games VTT — scripts/dle-app.mjs
 // Окно «Угадай, кто»: сукно, на нём загадка и свои догадки, справа соседи.
-// Предметы (плитки, рама, свиток, сургуч) — assets/dle, рисованы в Blender.
+// Предметы (плитки, рама, сургуч) — assets/dle, рисованы в Blender.
 // ============================================================
 
 import { MODULE_ID, bus, L, LF, esc, gmSeat, parseAmount } from "./bus.mjs";
@@ -119,12 +119,11 @@ export class DleApp extends TableApp {
   }
 
   // ── Подготовка ──────────────────────────────────────────────
-  /** Три загадки на столе. ГМ берёт одну и называет взнос; кого загадать, решает случай. */
+  /** Две загадки на столе. ГМ берёт одну и называет взнос; кого загадать, решает случай. */
   _prepHTML(S) {
     const gm = game.user.isGM, look = {
       classic: this._back(),
       splash: `<div class="dle-frame"><span><i class="fa-solid fa-user"></i></span></div>`,
-      ability: `<div class="dle-scroll"><i class="fa-solid fa-wand-sparkles"></i><s></s><s></s><s></s></div>`,
     };
     const modes = Object.entries(MODES).map(([k, m]) => `<${gm ? `button type="button" data-mode="${k}"` : "div"} class="dle-pickmode${k === S.mode ? " on" : ""}">
       <span class="dle-look">${look[k]}</span><b>${L(`Game.${m.name}`)}</b></${gm ? "button" : "div"}>`).join("");
@@ -188,7 +187,7 @@ export class DleApp extends TableApp {
     const over = S.phase === "result", p = S.players[idx], classic = S.mode === "classic";
     const tabs = mine.length > 1 ? `<div class="dle-tabs">${mine.map(i => `<button type="button" class="dle-tab${i === idx ? " on" : ""}" data-seat="${i}">${esc(S.players[i].name)}</button>`).join("")}</div>` : "";
     const plays = p && !p.sittingOut, clue = plays ? p.clue ?? clueFor(S, p) ?? {} : {};
-    const riddle = over ? this._revealHTML(S, p) : this._riddleHTML(S, p, clue, plays);
+    const riddle = over ? this._revealHTML(S, p) : this._riddleHTML(S, clue);
     const mood = !p ? L("DLE.Watching") : p.sittingOut ? L("DLE.SitOut") : "";
     const ask = over ? "" : mood ? `<div class="dle-say">${mood}</div>` : this._askHTML(S, p, idx);
     const rows = plays ? this._rowsHTML(S, p) : "";
@@ -222,25 +221,18 @@ export class DleApp extends TableApp {
   /** Сургуч с числом промахов, после которых он сломается. */
   _seal(n, key) { return `<span class="dle-seal" data-tooltip="${LF(key, { n })}">${n}</span>`; }
 
-  /** Загадка: закрытая карта, картина в раме или свиток. */
-  _riddleHTML(S, p, c, plays) {
+  /** Загадка: закрытая карта или картина в раме. */
+  _riddleHTML(S, c) {
     if (S.mode === "classic") return this._back();
-    if (S.mode === "splash") return `<div class="dle-frame px">${c.crop ? `<img src="${esc(c.crop)}" alt="">` : `<span>?</span>`}</div>`;
-    if (!plays) return `<div class="dle-scroll"><h3>?</h3></div>`;
-    return `<div class="dle-scroll">
-      ${c.img ? `<div class="dle-bezel"><img src="${esc(c.img)}" alt=""></div>` : ""}
-      <h3>${esc(c.name)}</h3>
-      ${c.kind ? `<p class="dle-kind">${esc(c.kind)}</p>` : p.misses >= 4 || p.done ? "" : `<div class="dle-hush one"><s></s>${this._seal(4 - p.misses, "DLE.LaterKind")}</div>`}
-      ${c.text ? `<p>${esc(c.text)}</p>` : p.misses >= 2 || p.done ? "" : `<div class="dle-hush"><s></s><s></s><s></s><s></s>${this._seal(2 - p.misses, "DLE.LaterText")}</div>`}
-    </div>`;
+    return `<div class="dle-frame px">${c.crop ? `<img src="${esc(c.crop)}" alt="">` : `<span>?</span>`}</div>`;
   }
 
   /** Два письма с подсказками к монстру. */
   _lettersHTML(p, c) {
     const shut = (n, title, key) => p.done ? "" : `<div class="dle-letter shut"><b>${L(title)}</b>${this._seal(n - p.misses, key)}</div>`;
     return `<div class="dle-letters">
-      ${c.hint ? `<div class="dle-letter"><small>${L("DLE.HintAbility")}</small><b>${esc(c.hint)}</b></div>` : p.misses < 4 ? shut(4, "DLE.LetterAbility", "DLE.LaterAbility") : ""}
-      ${c.crop ? `<div class="dle-bezel"><img src="${esc(c.crop)}" alt=""></div>` : p.misses < 7 ? shut(7, "DLE.LetterCrop", "DLE.LaterCrop") : ""}
+      ${c.hint ? `<div class="dle-letter"><small>${L(c.attack ? "DLE.HintAttack" : "DLE.HintAbility")}</small><b>${esc(c.hint)}</b></div>` : p.misses < 4 && !c.none?.[0] ? shut(4, "DLE.LetterAbility", "DLE.LaterAbility") : ""}
+      ${c.crop ? `<div class="dle-bezel"><img src="${esc(c.crop)}" alt=""></div>` : p.misses < 7 && !c.none?.[1] ? shut(7, "DLE.LetterCrop", "DLE.LaterCrop") : ""}
     </div>`;
   }
 
@@ -266,11 +258,11 @@ export class DleApp extends TableApp {
       <div>${items.map(([c, k, a]) => `<span><i class="dle-bead ${c}">${a ? `<i class="fa-solid fa-arrow-${a}"></i>` : ""}</i>${L(`DLE.Tile${k}`)}</span>`).join("")}</div></div>`;
   }
 
-  /** Ответ: карта перевёрнута, картина открыта целиком, свиток назвал хозяина. */
+  /** Ответ: карта перевёрнута, картина открыта целиком. */
   _revealHTML(S, p) {
-    const r = S.reveal ?? { name: S.secret?.name, img: S.secret?.img, ability: S.secret?.ability?.name };
+    const r = S.reveal ?? { name: S.secret?.name, img: S.secret?.img };
     const win = S.players.filter(q => q.isWinner).map(q => q.name), late = this._lateWhy(S, p);
-    const text = `<div class="dle-answer"><small>${L("DLE.Answer")}</small><h3>${nameHTML(r.name ?? "")}</h3>${r.ability ? `<p>${esc(r.ability)}</p>` : ""}
+    const text = `<div class="dle-answer"><small>${L("DLE.Answer")}</small><h3>${nameHTML(r.name ?? "")}</h3>
       <p class="dle-winners${win.length ? "" : " none"}">${win.length ? `<i class="fa-solid fa-crown"></i> ${esc(win.join(", "))}` : L("DLE.Nobody")}</p>${late ? `<p>${late}</p>` : ""}</div>`;
     if (S.mode === "classic") return `<div class="dle-card open">${pic(r.img, 400)}</div>${text}`;
     return `<div class="dle-frame full">${pic(r.img, 800)}</div>${text}`;

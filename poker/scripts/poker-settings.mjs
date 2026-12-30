@@ -118,8 +118,8 @@ export class PokerSettingsApp extends foundry.applications.api.ApplicationV2 {
         <span>${L(`UnoRule.${id}`)}</span>
       </label>`).join("");
 
-    const pack = packId(), packs = [...monsterPacks().map(p => [p.collection,
-      `${[game.modules.get(p.metadata.packageName)?.title, p.title].filter(Boolean).join(": ")} (${p.index.size})`]), ["none", L("DLE.NoPack")]]
+    const pack = packId(), packs = monsterPacks().map(p => [p.collection,
+      `${[game.modules.get(p.metadata.packageName)?.title, p.title].filter(Boolean).join(": ")} (${p.index.size})`]).concat(pack ? [] : [["", "—"]])
       .map(([id, name]) => `<option value="${esc(id)}" ${id === pack ? "selected" : ""}>${esc(name)}</option>`).join("");
 
     return `

@@ -247,16 +247,6 @@ def seal():
     mesh(V, F + [tuple(rings[-1])], wax)
     for i in range(28): a = i * math.pi / 14; ball(R * .66 * math.cos(a), R * .66 * math.sin(a), .052, .014, wax, 1, 10)
     shoot("seal", .9, .9)
-def scroll():
-    """Свиток: валики сверху и снизу, середина тянется."""
-    reset(); w, h = 6.4, 3.0; p = paper(); bpy.data.lights["s"].angle = math.radians(35); wd = wood((9, 1, 1)); br = gold()
-    slab(w - .5, h - .3, .02, 0, .02, p, .01, jit=.03, jf=2.6)
-    for sy in (-1, 1):
-        y = sy * (h / 2 - .17); rod((-w / 2 + .24, y, .13), (w / 2 - .24, y, .13), .13, p)
-        rod((-w / 2 + .20, y + sy * -.01, .15), (w / 2 - .20, y, .15), .085, p)
-        for sx in (-1, 1):
-            rod((sx * (w / 2 - .25), y, .13), (sx * (w / 2 - .10), y, .13), .075, wd); ball(sx * (w / 2 - .065), y, .13, .065, br); rod((sx * (w / 2 - .27), y, .13), (sx * (w / 2 - .225), y, .13), .145, br)
-    shoot("scroll", w, h, .02)
 def leather():
     reset(); w, h = 2.8, 1.1; m = mat([(.030, .014, .008), (.062, .028, .015), (.10, .05, .027)], 0, .68, 2.2, bump=.7, bscale=34, edge=(.20, .11, .06), rvar=.14)
     slab(w, h, .09, 0, .06, m, .03, jit=.012, jf=4, dome=.02); th = mat([(.36, .25, .12), (.52, .38, .2)], 0, .9)
@@ -292,7 +282,7 @@ def lens():
     d = Vector((.72, -.69, 0)).normalized(); p = lambda k: (cx + d.x * k, cy + d.y * k, .09)
     rod(p(R + .03), p(R + .22), .055, g); rod(p(R + .20), p(R + 1.0), .095, wood((3, 3, 1))); rod(p(R + .98), p(R + 1.05), .105, g); rod(p(R + .20), p(R + .26), .105, g)
     shoot("lens", 2.3, 2.3)
-JOBS = {**{f"tile-{k}": (lambda k=k: tile(k)) for k in ENAMEL}, **{f"bead-{k}": (lambda k=k: bead(k)) for k in ENAMEL}, "plaque": plaque, "rim": rim, "frame": frame, "bezel": bezel, "medal": medal, "paper": note, "strip": strip, "envelope": envelope, "seal": seal, "scroll": scroll, "leather": leather, "button": button, "quill": quill, "lens": lens}
+JOBS = {**{f"tile-{k}": (lambda k=k: tile(k)) for k in ENAMEL}, **{f"bead-{k}": (lambda k=k: bead(k)) for k in ENAMEL}, "plaque": plaque, "rim": rim, "frame": frame, "bezel": bezel, "medal": medal, "paper": note, "strip": strip, "envelope": envelope, "seal": seal, "leather": leather, "button": button, "quill": quill, "lens": lens}
 for k, f in JOBS.items():
     if ONLY and k not in ONLY: continue
     try: f()

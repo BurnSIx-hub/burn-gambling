@@ -21,7 +21,6 @@ export const nth = (key, data) => LF(key, data).replace(/(?<!\p{L})([Сс]) 2-й
 export const MODES = {
   classic: { icon: "🐉", name: "DleClassic", tries: 10 },
   splash:  { icon: "🖼", name: "DleSplash",  tries: PIXELS.length },
-  ability: { icon: "✨", name: "DleAbility", tries: 6 },
 };
 
 const SIZES = ["tiny", "sm", "med", "lg", "huge", "grg"];
@@ -72,12 +71,12 @@ async function worldPool() {
 
 // ── Бестиарии ─────────────────────────────────────────────────
 export const monsterPacks = () => game.packs.filter(p => p.metadata.type === "Actor" && p.index.size >= 30);
-/** Бестиарий из настроек; без выбора — AG, а нет его — самый большой. «none» — без монстров, для угадывания по способности. */
-export function packId(mode = "ability") {
+/** Бестиарий из настроек; без выбора — AG, а нет его — самый большой. */
+export function packId() {
   const packs = monsterPacks(), saved = game.settings.get(MODULE_ID, "dlePack");
-  if ((saved === "none" && mode === "ability") || packs.some(p => p.collection === saved)) return saved;
+  if (packs.some(p => p.collection === saved)) return saved;
   const best = packs.find(p => p.collection === "ag-fifthpendium.actors") ?? packs.sort((a, b) => b.index.size - a.index.size)[0];
-  return best?.collection ?? "none";
+  return best?.collection ?? "";
 }
 
 const FIELDS = ["img", "type", "system.details.type", "system.details.cr", "system.details.habitat",
@@ -161,9 +160,8 @@ const COMMON = new Set(("multiattack,spellcasting,innate spellcasting,magic resi
 const abilityKey = (name) => (name.match(/\[([^\]]+)\]/)?.[1] ?? name).trim().toLowerCase().replace(/\s*\(.*\)$/, "");
 const plainName = (name) => name.replace(/\s*\[[^\]]*\]/g, "").trim() || name;
 
-const abilities = (doc, types) => doc.items.filter(i => types.includes(i.type) && i.img && !COMMON.has(abilityKey(i.name))
+const abilities = (doc) => doc.items.filter(i => i.type === "feat" && i.img && !COMMON.has(abilityKey(i.name))
   && !i.flags?.dnd5e?.cachedFor);
-export const hasAbility = (doc, key) => !!doc?.items.some(i => abilityKey(i.name) === key);
 
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Начало слова, общее для всех падежей, и запасное — без беглой гласной: «козёл — козла», «лев — льва», «боец — бойца». */
@@ -174,60 +172,20 @@ function stems(w) {
   if (m) out.push(`${m[1]}${m[2]}${/л/i.test(m[2]) ? "ь?" : /[аеёиоуыэюя]/i.test(m[2]) ? "й" : ""}${m[3]}\\p{L}{0,3}(?!\\p{L})`);
   return out;
 }
-/** Имя владельца в тексте выдало бы ответ: закрываем его в любом падеже. */
+/** Имя монстра в подсказке выдало бы ответ: закрываем его в любом падеже. */
 export function mask(text, name) {
   const words = name.split(/[^\p{L}]+/u).filter(w => w.length > 2).flatMap(stems);
   if (!words.length) return text;
   return text.replace(new RegExp(`(?<!\\p{L})(?:${words.join("|").replace(/[её]/gi, "[её]")})`, "giu"), "•••");
 }
 
-/** Описание без разметки: ссылки — словами, броски и поиск чисел — прочь. */
-export function plainText(html) {
-  const s = String(html ?? "")
-    .replace(/(?:@\w+|&amp;Reference|&Reference)\[[^\]]*\]\{([^}]*)\}/g, "$1")
-    .replace(/\[\[[^\]]*\]\]\{([^}]*)\}/g, "$1")
-    .replace(/@\w+\[[^\]]*\]|(?:&amp;|&)Reference\[[^\]]*\]/g, "…")
-    .replace(/\[\[lookup @name[^\]]*\]\]/g, "•••").replace(/\[\[[^\]]*\]\]/g, "…")
-    .replace(/<\/(p|li|h\d|tr)>/g, " ");
-  const el = new DOMParser().parseFromString(s, "text/html").body;
-  el.querySelectorAll("section.secret:not(.revealed)").forEach(e => e.remove());   // заметки мастера: игрокам их не показывает и сам Foundry
-  return el.textContent.replace(/\s+/g, " ").replace(/…\./g, "…").trim();
+/** Подсказка к монстру: редкая способность, а у трети бестиария её нет — тогда атака, хотя бы «Рога» у минотавра. */
+function monsterHint(doc, name) {
+  // «Визг» у грибного визгуна закрылся бы целиком: такие имена не подсказка
+  const told = (items) => items.map(i => mask(plainName(i.name), name)).filter(s => /\p{L}/u.test(s));
+  const rare = doc ? told(abilities(doc)) : [], list = rare.length ? rare : told(doc?.items.filter(i => i.type === "weapon") ?? []);
+  return { hint: list.length ? list[randomInt(list.length)] : "", attack: !rare.length && list.length > 0 };
 }
-
-const loadOwner = (id, pack) => game.actors.get(id) ?? game.packs.get(pack)?.getDocument(id);
-
-/** Способность, у которой мало владельцев. Ответом считается любой из них. */
-async function findAbility(world, beasts, pack, used) {
-  const counts = new Map(), owners = world.map(e => game.actors.get(e.id));
-  for (const a of owners) for (const k of new Set(a.items.map(i => abilityKey(i.name)))) counts.set(k, (counts.get(k) ?? 0) + 1);
-  const heroes = world.filter(e => abilities(game.actors.get(e.id), ["feat", "spell"]).some(i => counts.get(abilityKey(i.name)) <= 2));
-  // Сначала новые; все уже были — можно повторить, лишь бы не прошлого подряд
-  for (const may of [e => !used.includes(e.id), e => e.id !== used[0], () => true]) {
-    const found = await pickAbility(shuffle(heroes.filter(may)), shuffle(beasts.filter(may)), counts, pack);
-    if (found) return found;
-  }
-  return null;
-}
-async function pickAbility(chars, mobs, counts, pack) {
-  // Персонажей на порядок меньше, чем монстров: сначала решаем, кого загадать, иначе они бы не выпадали
-  for (let n = 0; n < 60 && (chars.length || mobs.length); n++) {
-    const fromWorld = chars.length && (!mobs.length || randomInt(2) === 0), e = (fromWorld ? chars : mobs).pop();
-    const doc = await loadOwner(e.id, pack);
-    if (!doc) continue;
-    const list = abilities(doc, fromWorld ? ["feat", "spell"] : ["feat"]).filter(i => !fromWorld || counts.get(abilityKey(i.name)) <= 2);
-    if (!list.length) continue;
-    const item = list[randomInt(list.length)], text = mask(plainText(item.system.description?.value), doc.name);
-    const type = doc.system.details?.type?.value;
-    return { ...e, ability: {
-      key: abilityKey(item.name), name: mask(plainName(item.name), doc.name), img: item.img,
-      text: text.length > 420 ? `${text.slice(0, 420).replace(/\s+\S*$/, "")}…` : text,
-      kind: fromWorld && doc.type === "character" ? L("DLE.KindHero")
-        : [label(CONFIG.DND5E?.creatureTypes?.[type]), label(CONFIG.DND5E?.actorSizes?.[doc.system.traits?.size])].filter(Boolean).join(", "),
-    } };
-  }
-  return null;
-}
-export async function guessHasAbility(id, pack, key) { return hasAbility(await loadOwner(id, pack), key); }
 
 /** Подсказки-картинки готовит ГМ и рассылает готовыми: по пути к файлу ответ узнали бы из консоли. */
 const cutImage = (src, zoom) => offThread("cutImage", src, zoom);
@@ -242,38 +200,38 @@ const slim = ({ id, name, img }) => ({ id, name, img });
  * library — адрес своей библиотеки картинок; null — загадываем персонажей мира.
  */
 export async function makeRiddle(mode, used, seated = [], library = null) {
-  const pack = packId(mode);
+  const pack = packId();
   if (mode === "classic") {
     const beasts = await monsters(pack);
     if (beasts.length < 10) return { error: "DLE.FewMonsters" };
-    const fit = unique(beasts), fresh = fit.filter(m => !used.includes(m.id)), secret = (fresh.length ? fresh : fit)[randomInt(fresh.length || fit.length)];
-    // Подсказки приятны, но не обязательны: без картинки или способности загадка всё равно годится
-    const crops = await cutImage(secret.img, [.45]).catch((err) => { console.warn("burn-gambling | подсказки-картинки не будет", err); return []; });
-    const doc = await loadOwner(secret.id, pack), list = doc ? abilities(doc, ["feat"]) : [];
-    const ability = list.length ? mask(plainName(list[randomInt(list.length)].name), secret.name) : "";
-    return { pack, pool: beasts.map(slim), cols: columns(beasts), facts: beasts, secret: { ...secret, hint: ability }, crops };
+    const fit = unique(beasts), fresh = fit.filter(m => !used.includes(m.id));
+    const until = performance.now() + 15000;             // сервер картинок завис: берём, что есть, а не держим стол
+    let best = null;
+    // Обе подсказки обещаны игрокам с самого начала: нет картинки или способности — загадываем другого
+    for (const secret of shuffle([...(fresh.length ? fresh : fit)]).slice(0, 8)) {
+      const crops = await cutImage(secret.img, [.45]).catch((err) => { console.warn(`burn-gambling | ${secret.name}: картинка не годится`, err); return []; });
+      const hint = monsterHint(await game.packs.get(pack)?.getDocument(secret.id), secret.name), found = { ...hint, crops, secret };
+      if (!best || +!!found.hint + crops.length > +!!best.hint + best.crops.length) best = found;
+      if ((best.hint && best.crops.length) || performance.now() > until) break;
+    }
+    const { crops, secret, hint, attack } = best;
+    return { pool: beasts.map(slim), cols: columns(beasts), facts: beasts, secret: { ...secret, hint, attack }, crops };
   }
-  if (mode === "splash" && library !== null) {
+  if (library !== null) {
     const list = await readLibrary(library), fresh = list.filter(e => !used.includes(e.id));
     for (const e of shuffle([...(fresh.length ? fresh : list)]).slice(0, 6)) {
       const img = e.imgs[randomInt(e.imgs.length)];
-      try { return { pack, pool: list.map(({ id, name }) => ({ id, name })), cols: [], facts: [], secret: { id: e.id, name: e.name, img }, crops: await pixelate(img) }; }
+      try { return { pool: list.map(({ id, name }) => ({ id, name })), cols: [], facts: [], secret: { id: e.id, name: e.name, img }, crops: await pixelate(img) }; }
       catch (err) { console.warn(`burn-gambling | ${e.name}: картинка не годится`, err); }
     }
     return { error: "DLE.NoImages" };
   }
   const world = await worldPool();
-  if (mode === "splash") {
-    if (world.length < 4) return { error: "DLE.FewActors" };
-    const hidden = world.filter(e => !seated.includes(e.id)), fresh = hidden.filter(e => !used.includes(e.id));
-    for (const e of shuffle([...(fresh.length ? fresh : hidden.length ? hidden : world)]).slice(0, 12)) {
-      try { return { pack, pool: world.map(slim), cols: [], facts: [], secret: e, crops: await pixelate(e.img) }; }
-      catch (err) { console.warn(`burn-gambling | ${e.name}: картинка не годится`, err); }
-    }
-    return { error: "DLE.NoImages" };
+  if (world.length < 4) return { error: "DLE.FewActors" };
+  const hidden = world.filter(e => !seated.includes(e.id)), fresh = hidden.filter(e => !used.includes(e.id));
+  for (const e of shuffle([...(fresh.length ? fresh : hidden.length ? hidden : world)]).slice(0, 12)) {
+    try { return { pool: world.map(slim), cols: [], facts: [], secret: e, crops: await pixelate(e.img) }; }
+    catch (err) { console.warn(`burn-gambling | ${e.name}: картинка не годится`, err); }
   }
-  const beasts = pack === "none" ? [] : await monsters(pack);
-  if (world.length + beasts.length < 4) return { error: "DLE.FewActors" };
-  const secret = await findAbility(world, beasts, pack, used);
-  return secret ? { pack, pool: [...world, ...beasts].map(slim), cols: [], facts: [], secret, crops: [] } : { error: "DLE.NoAbility" };
+  return { error: "DLE.NoImages" };
 }
