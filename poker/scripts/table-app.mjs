@@ -4,7 +4,7 @@
 // с сохранением недонабранной ставки, место смотрящего, карты.
 // ============================================================
 
-import { bus, L, LF, esc, activePlayers } from "./bus.mjs";
+import { bus, L, LF, esc } from "./bus.mjs";
 import { ownsSeat }       from "./state-view.mjs";
 import { PokerSettings }  from "./poker-settings.mjs";
 import { fillThumbs }     from "./thumb.mjs";
@@ -89,8 +89,7 @@ export class TableApp extends foundry.applications.api.ApplicationV2 {
 
   /** Индекс места смотрящего или -1. */
   _mySeat(S) {
-    const players = activePlayers();
-    return S.players.findIndex((_, i) => ownsSeat(this.constructor.KIND, S.players, i, game.user, players));
+    return S.players.findIndex((_, i) => ownsSeat(S.players, i, game.user));
   }
 
   _logPanel(S) {

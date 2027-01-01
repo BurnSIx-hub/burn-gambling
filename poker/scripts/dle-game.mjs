@@ -186,7 +186,7 @@ export class DleGame {
       for (const p of inGame) {
         const k = winners.indexOf(p), net = r2((k < 0 ? 0 : shares[k]) - S.ante);
         p.platinum = r2(p.platinum + net);
-        nets.push({ actorId: p.actorId, net });
+        nets.push({ actorId: p.actorId, name: p.name, net });
         if (k < 0) { if (p.found) p.result = nth("DLE.FoundAt", { n: p.misses + 1 }); continue; }
         p.isWinner = true;
         p.result = S.pot > 0 ? LF("DLE.WinPot", { n: this._f(shares[k]) }) : L("DLE.Win");

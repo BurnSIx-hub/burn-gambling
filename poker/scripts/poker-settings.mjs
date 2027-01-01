@@ -39,10 +39,10 @@ export class PokerSettings {
     game.settings.register(MODULE_ID, "tableFelt", { scope: "world", config: false, type: String, default: "green", onChange: redrawTables });
     // ── Stakes (poker & blackjack): toy chips by default ──────
     game.settings.register(MODULE_ID, "stakesMode", {
-      scope:"world", config:false, type:String, default:"none",
+      scope:"world", config:false, type:String, default:"none", onChange: () => bus.refreshSeats(),
     });
     game.settings.register(MODULE_ID, "stakesCurrency", {
-      scope:"world", config:false, type:String, default:"gp",
+      scope:"world", config:false, type:String, default:"gp", onChange: () => bus.refreshSeats(),
     });
     game.settings.register(MODULE_ID, "chipStack", {
       scope:"world", config:false, type:Number, default:1000,

@@ -86,6 +86,7 @@
   "HORSERACING.Notif.NoGM": "Мастера нет в игре, поэтому ставку некому принять",
   "HORSERACING.Notif.NotEnough": "Недостаточно средств!",
   "HORSERACING.Notif.BetAccepted": "Ставка принята!",
+  "HORSERACING.Notif.BetLost": "Ставка не принята, попробуйте ещё раз",
   "HORSERACING.Notif.Odds": "Считаю коэффициенты…",
 
   "HORSERACING.Say.Ready": "Лошади на старте…",

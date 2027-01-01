@@ -72,7 +72,10 @@ export const initialState = () => ({
 
 export class PokerGame {
   static KIND = "poker";
-  constructor(state) { this.S = state ?? initialState(); bus.game = this; }
+  constructor(state) {
+    this.S = state ?? initialState(); bus.game = this;
+    if (this.S.phase === "dealing") this.S.phase = "showdown";   // ведущий пропал посреди раздачи: её повторят
+  }
 
   push() { bus.sendState(this); }
   addLog(msg) { this.S.log.unshift(msg); if (this.S.log.length > 80) this.S.log.pop(); }
@@ -127,8 +130,7 @@ export class PokerGame {
       // currency mode: the sheet is the source of truth between hands;
       // chips mode: the virtual stack persists for the whole session
       if (isCurrencyMode(S.stakes)) {
-        const actor = p.actorId ? game.actors.get(p.actorId) : null;
-        if (actor) p.platinum = getActorFunds(actor, S.stakes);
+        p.platinum = getActorFunds(game.actors.get(p.actorId), S.stakes);   // персонажа удалили — играть не на что
       }
       p.folded = p.platinum <= 0;      // разорившиеся кон пропускают
       p.hand = p.folded ? [] : [S.deck.pop(), S.deck.pop()];
@@ -209,12 +211,14 @@ export class PokerGame {
   }
 
   /** Очередь — все, кому ещё нужно ходить, по часовой стрелке после fromIdx.
-   *  Пустая очередь или один несравнявшийся против олл-инов — круг закрыт. */
+   *  Пустая очередь или один против олл-инов, уравнявший их, — круг закрыт: доплачивать
+   *  до ставки, которую соперник внёс не целиком, незачем. */
   _advanceFrom(fromIdx) {
     const S = this.S, n = S.players.length, order = [];
     for (let k = 1; k <= n; k++) { const j = (fromIdx + k) % n; if (this._needsToAct(S.players[j])) order.push(j); }
     const canBet = S.players.filter(p => !p.folded && !p.allIn);
-    if (!order.length || (canBet.length === 1 && canBet[0].roundBet >= S.currentBetLevel)) {
+    const rivals = Math.max(0, ...S.players.filter(p => !p.folded && p !== canBet[0]).map(p => p.roundBet));
+    if (!order.length || (canBet.length === 1 && canBet[0].roundBet >= rivals)) {
       this.finishBettingRound(); return;
     }
     S.bettingOrder = order;
@@ -327,7 +331,7 @@ export class PokerGame {
       p.platinum = r2(p.platinum + got);
       if (net > 0) p.sessionWon = r2(p.sessionWon + net);
       else p.sessionLost = r2(p.sessionLost - net);
-      nets.push({ actorId: p.actorId, net });
+      nets.push({ actorId: p.actorId, name: p.name, net });
     }
 
     // В баннере и истории — победители главного банка (первого)
@@ -343,5 +347,6 @@ export class PokerGame {
     this._saved = settleFunds(nets, S.stakes);
   }
 
-  resetToSetup() { this.S = initialState(); this.push(); }
+  /** Новая игра. Идущий кон второй ГМ так не сотрёт. */
+  resetToSetup() { if (this.S.phase === "showdown") { this.S = initialState(); this.push(); } }
 }

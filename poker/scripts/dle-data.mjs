@@ -19,8 +19,8 @@ export const nth = (key, data) => LF(key, data).replace(/(?<!\p{L})([Сс]) 2-й
 
 /** tries — сколько попыток у игрока. */
 export const MODES = {
-  classic: { icon: "🐉", name: "DleClassic", tries: 10 },
-  splash:  { icon: "🖼", name: "DleSplash",  tries: PIXELS.length },
+  classic: { name: "DleClassic", tries: 10 },
+  splash:  { name: "DleSplash",  tries: PIXELS.length },
 };
 
 const SIZES = ["tiny", "sm", "med", "lg", "huge", "grg"];

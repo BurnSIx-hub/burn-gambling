@@ -48,7 +48,10 @@ export const bjInitialState = () => ({
 
 export class BlackjackGame {
   static KIND = "blackjack";
-  constructor(state) { this.S = state ?? bjInitialState(); bus.game = this; }
+  constructor(state) {
+    this.S = state ?? bjInitialState(); bus.game = this;
+    if (this.S.phase === "dealing") this.S.phase = "result";     // ведущий пропал посреди раздачи: её повторят
+  }
 
   push() { bus.sendState(this); }
   log(msg) { this.S.log.unshift(msg); if (this.S.log.length > 40) this.S.log.pop(); }
@@ -92,10 +95,7 @@ export class BlackjackGame {
     S.dealer = { hand: [], hidden: true };
     S.currentPlayerIdx = 0;
     for (const p of S.players) {
-      if (isCurrencyMode(S.stakes)) {
-        const actor = p.actorId ? game.actors.get(p.actorId) : null;
-        if (actor) p.platinum = getActorFunds(actor, S.stakes);
-      }
+      if (isCurrencyMode(S.stakes)) p.platinum = getActorFunds(game.actors.get(p.actorId), S.stakes);   // персонажа удалили — играть не на что
       p.hand = []; p.bet = 0; p.result = "";
       p.natural = p.isWinner = p.isPush = false;
       // broke players sit the round out instead of blocking the deal
@@ -213,7 +213,7 @@ export class BlackjackGame {
       p.result = result;
       p.platinum = r2(p.platinum - p.bet);
       S.dealerBank = r2(S.dealerBank + p.bet);
-      nets.push({ actorId: p.actorId, net: -p.bet });
+      nets.push({ actorId: p.actorId, name: p.name, net: -p.bet });
       this.log(LF("BJ.LogLose", { name: p.name, n: this._f(p.bet) }));
     }
     for (const [p, win] of winners) {
@@ -222,12 +222,16 @@ export class BlackjackGame {
       p.result = LF(p.natural ? "BJ.BJPlus" : "BJ.WinPlus", { n });
       p.platinum = r2(p.platinum + paid);
       S.dealerBank = r2(S.dealerBank - paid);
-      nets.push({ actorId: p.actorId, net: paid });
+      nets.push({ actorId: p.actorId, name: p.name, net: paid });
       this.log(LF(p.natural ? "BJ.LogBJWin" : "BJ.LogWin", { name: p.name, n }));
     }
     if (S.dealerBank < minBet(S)) this.log(L("BJ.BankEmpty"));
     S.phase = "result";
     this.push();
-    this._saved = settleFunds(nets, S.stakes);
+    this._saved = settleFunds(nets, S.stakes, { bank: true }).then((lack) => {
+      if (!lack) return;
+      S.dealerBank = Math.max(0, r2(S.dealerBank - lack));       // проигравший отдал не всё
+      this.push();
+    });
   }
 }

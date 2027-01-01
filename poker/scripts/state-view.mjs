@@ -21,18 +21,9 @@ export function splitState(kind, S) {
 
 /**
  * Место idx принадлежит пользователю, если оно за ним закреплено.
- * Блэкджек, дурак и UNO позволяют единственному активному игроку без места
- * вести единственное свободное место; покер и «Угадай, кто» — нет.
+ * Остальные места ведёт ГМ: так он выбрал в рассадке.
  */
-export function ownsSeat(kind, players, idx, user, activePlayers) {
-  const p = players?.[idx];
-  if (!p || !user) return false;
-  if (p.userId) return p.userId === user.id;
-  if (kind === "poker" || kind === "dle") return false;
-  if (players.some(x => x.userId === user.id)) return false;
-  const unassigned = players.filter(x => !x.userId);
-  return unassigned.length === 1 && activePlayers.length === 1 && activePlayers[0].id === user.id;
-}
+export const ownsSeat = (players, idx, user) => !!user && players?.[idx]?.userId === user.id;
 
 /** Когда карты чужого места открыты всем — по правилам и по окнам игр. */
 function revealed(kind, S, p) {
@@ -51,15 +42,14 @@ function revealed(kind, S, p) {
 
 /**
  * Копия состояния для user. kind: poker | blackjack | durak | uno | dle.
- * activePlayers — активные пользователи-не-ГМы (для правила свободного места).
  */
-export function viewFor(kind, S, user, activePlayers) {
+export function viewFor(kind, S, user) {
   if (user?.isGM) return S;
-  if (kind === "dle") return dleView(S, (i) => ownsSeat(kind, S.players, i, user, activePlayers));
+  if (kind === "dle") return dleView(S, (i) => ownsSeat(S.players, i, user));
   const V = structuredClone(S);
   V.deck = (S.deck || []).map(() => HIDDEN_CARD);
   V.players = (V.players || []).map((p, i) => {
-    if (ownsSeat(kind, S.players, i, user, activePlayers) || revealed(kind, S, S.players[i])) return p;
+    if (ownsSeat(S.players, i, user) || revealed(kind, S, S.players[i])) return p;
     const q = { ...p, hand: (p.hand || []).map(() => HIDDEN_CARD) };
     // Сила руки тоже выдаёт карты — до вскрытия её нет
     delete q.handRank;

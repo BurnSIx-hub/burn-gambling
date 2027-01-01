@@ -86,6 +86,7 @@
   "HORSERACING.Notif.NoGM": "No hay ningún DJ conectado para aceptar la apuesta",
   "HORSERACING.Notif.NotEnough": "¡No tienes fondos suficientes!",
   "HORSERACING.Notif.BetAccepted": "¡Apuesta aceptada!",
+  "HORSERACING.Notif.BetLost": "La apuesta no se ha aceptado, inténtalo de nuevo",
   "HORSERACING.Notif.Odds": "Calculando las cuotas…",
 
   "HORSERACING.Say.Ready": "Los caballos están en la salida…",

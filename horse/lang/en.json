@@ -86,6 +86,7 @@
   "HORSERACING.Notif.NoGM": "No GM is connected to take the bet",
   "HORSERACING.Notif.NotEnough": "Not enough funds!",
   "HORSERACING.Notif.BetAccepted": "Bet accepted!",
+  "HORSERACING.Notif.BetLost": "The bet was not accepted, please try again",
   "HORSERACING.Notif.Odds": "Computing the odds…",
 
   "HORSERACING.Say.Ready": "The horses are at the start…",

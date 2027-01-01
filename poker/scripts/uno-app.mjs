@@ -143,8 +143,9 @@ export class UnoApp extends TableApp {
     this._on(root, ".uno-say", "sayUno", seat);
     this._on(root, ".uno-catch", "catchUno", el => ({ playerIdx: myIdx, targetIdx: Number(el.dataset.idx) }));
     root.querySelectorAll(".uno-quit").forEach(el => el.addEventListener("click", async () => {
+      const { actorId } = S.players[Number(el.dataset.idx)];
       const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: "POKER.Game.Uno" }, content: `<p>${L("UNO.QuitConfirm")}</p>`, rejectClose: false });
-      if (ok) this._request("quitGame", seat(el));
+      if (ok) this._request("quitGame", { ...seat(el), actorId });
     }));
     this._on(root, "#uno-rematch", "rematch");
     root.querySelector("#uno-newgame")?.addEventListener("click", () => bus.openLobbyForAll("players"));

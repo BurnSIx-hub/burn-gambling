@@ -439,11 +439,12 @@ export class UnoGame {
   }
 
   // Voluntary quit (rule quitting)
-  quitGame({ playerIdx }) {
+  // actorId — кого выводили: пока окно спрашивало, другой мог выйти, и места сдвинулись
+  quitGame({ playerIdx, actorId }) {
     if (!this.S.rules.quitting) return;
     if (this.S.phase !== "playing" && this.S.phase !== "needColor") return;
     const p = this.S.players[playerIdx];
-    if (!p) return;
+    if (!p || p.actorId !== actorId) return;
 
     // cards go under the discard pile
     this.S.discard.unshift(...p.hand.map(c =>

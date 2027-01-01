@@ -8,7 +8,7 @@ import { PokerGame } from "./poker-game.mjs";
 import { TableApp }  from "./table-app.mjs";
 import { getStakesConfig, isCurrencyMode, fmt } from "./currency.mjs";
 import { stageHTML, actorImg, PotCoins } from "./table-stage.mjs";
-import { seatsHTML, bindSeats, collectSeats } from "./seat-picker.mjs";
+import { SeatPicker, seatedPlayers } from "./seat-picker.mjs";
 
 const COMBOS = ["Royal", "StraightFlush", "Quads", "FullHouse", "Flush", "Straight", "Trips", "TwoPair", "Pair", "High"];
 const NEXT = { preflop: "flop", flop: "turn", turn: "river" };
@@ -24,40 +24,26 @@ export class PokerApp extends TableApp {
     this._coins.reset();
     if (!game.user.isGM) return super._drawSetup(root);
     const stakes = getStakesConfig();
-    root.innerHTML = `<div id="setup-area">
-      <h2>${L("P.SetupTitle")}<span class="gm-badge">GM</span></h2>
-      <div class="setup-hint">
-        ${L("P.SetupHint2")}<br>
-        <span style="color:#f0c040">${isCurrencyMode(stakes)
-          ? LF("P.StakesInfoCurrency", { cur: L(`CurName.${stakes.key}`) })
-          : LF("P.StakesInfoChips", { n: stakes.stack })}</span> · ${L("P.SetupHint3")}
-      </div>
-      ${seatsHTML()}
-      <div class="setup-blinds">
-        <label>${L("P.SmallBlindLabel")}</label>
-        <input type="text" id="sb-input" value="1" style="width:60px">
-        <label style="margin-left:14px">${L("P.BigBlindLabel")}</label>
-        <input type="text" id="bb-input" value="2" style="width:60px">
-        <span class="hint" style="margin-left:10px">${L("P.BlindsHint")}</span>
-      </div>
-      <div class="btn-row">
-        <button id="btn-settings" class="b sm">${L("P.SettingsBtn")}</button>
-        <button id="btn-start" class="g" style="font-size:1.1em;padding:10px 32px">${L("P.StartGame")}</button>
-      </div>
-    </div>`;
-    bindSeats(root);
+    root.className = "dle bordo lobby-pick lb-seats";        // та же рассадка, что в лобби
+    this._picker ??= new SeatPicker((n) => { const go = this._root()?.querySelector("#btn-start"); if (go) go.disabled = n < 2; });
+    root.innerHTML = this._picker.html(`<p class="st-stakes">${isCurrencyMode(stakes)
+        ? LF("P.StakesInfoCurrency", { cur: L(`CurName.${stakes.key}`) }) : LF("P.StakesInfoChips", { n: stakes.stack })}</p>
+      <div class="st-blinds"><label>${L("P.SmallBlindLabel")} <input type="text" id="sb-input" value="1"></label>
+        <label>${L("P.BigBlindLabel")} <input type="text" id="bb-input" value="2"></label></div>
+      <div class="btn-row"><button id="btn-settings">${L("P.SettingsBtn")}</button><button id="btn-start" class="g">${L("P.StartGame")}</button></div>`);
+    this._picker.bind(root);
     root.querySelector("#btn-settings").addEventListener("click", () => bus.openSettings());
     root.querySelector("#btn-start").addEventListener("click", () => {
-      const players = collectSeats(root); if (!players) return;
       const smallBlind = parseAmount(root.querySelector("#sb-input").value), bigBlind = parseAmount(root.querySelector("#bb-input").value);
       if (!(smallBlind > 0 && bigBlind >= smallBlind)) { ui.notifications.warn(L("P.BadBlinds")); return; }
-      new PokerGame().startGame({ players, smallBlind, bigBlind });
+      new PokerGame().startGame({ players: seatedPlayers(), smallBlind, bigBlind });
       bus.emit("OPEN_TABLE", { kind: "poker" });
     });
   }
 
   // ── Стол ───────────────────────────────────────────────────
   _drawTable(root, S) {
+    root.classList.remove("dle", "bordo", "lobby-pick", "lb-seats");
     const myIdx = this._mySeat(S), viewer = Math.max(0, myIdx);
     const turn = S.phase === "betting" ? S.bettingOrder[0] : -1;
     const F = (v) => fmt(v, S.stakes);

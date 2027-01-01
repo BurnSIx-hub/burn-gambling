@@ -29,7 +29,7 @@ export const bus = {
   request() {},            // (kind, method, data) — ход: в свой движок или ГМу-ведущему
   sound() {},              // (file, wait) — звук у всех за столом, через wait мс
   openTable() {},          // (kind)
-  openLobby() {}, openLobbyForAll() {}, openSettings() {},
+  openLobby() {}, openLobbyForAll() {}, refreshSeats() {}, openSettings() {},
 };
 
 /** Идущая (или только что законченная) партия, к столу которой можно вернуться. */
@@ -38,6 +38,8 @@ export const liveTable = () => (bus.last && bus.last.state.phase !== "setup" ? b
 // Локализация: ключи POKER.* в lang/ru.json и lang/en.json
 export const L   = (k)    => game.i18n.localize(`POKER.${k}`);
 export const LF  = (k, d) => game.i18n.format(`POKER.${k}`, d);
+/** Число со словом в нужной форме: ключи k.one, k.few, k.many, k.other. */
+export const LN  = (k, n) => LF(`${k}.${new Intl.PluralRules(game.i18n.lang).select(n)}`, { n });
 export const esc = (s)    => foundry.utils.escapeHTML(String(s ?? ""));
 export const r2  = (v)    => Math.round(v * 100) / 100;
 

@@ -26,8 +26,6 @@
 #poker-root{--cg-font:'Caveat';--cg-font-title:'Caveat';font-family:var(--cg-font,'Caveat'),cursive;font-size:18px;color:#e8d9a0;background:radial-gradient(ellipse 80% 60% at 50% 40%,#0b2d14,#050e06);min-height:600px;display:flex;flex-direction:column;user-select:none;}
 #poker-root *{box-sizing:border-box;}
 
-#poker-root #poker-title{font-family:var(--cg-font-title,'Caveat'),cursive;text-align:center;font-size:1.65em;color:#f0c040;text-shadow:0 0 24px #f0c04099,0 2px 6px #000;letter-spacing:4px;padding:12px 0 2px;}
-#poker-root .gm-badge{display:inline-block;font-size:.5em;background:rgba(200,50,50,.3);border:1px solid #c04040;border-radius:4px;padding:1px 5px;color:#ff8888;margin-left:8px;vertical-align:middle;}
 
 /* ── Combo guide ───────────────────────────────────────────── */
 #poker-root .combo-item{display:flex;align-items:flex-start;gap:6px;padding:5px 3px;border-bottom:1px solid rgba(255,255,255,.06);border-radius:4px;transition:background .15s;}
@@ -86,11 +84,8 @@
 
 /* ── Hints ───────────────────────────────────────────────────── */
 #poker-root .hint{font-family:var(--cg-font,'Caveat'),cursive;font-size:.82em;color:#7a9060;text-align:center;}
-#poker-root .setup-hint{font-family:var(--cg-font,'Caveat'),cursive;font-size:.82em;color:#7a9060;line-height:1.6;margin-bottom:10px;text-align:center;padding:0 14px;}
 /* Dropdown option items — black text on white for native OS dropdown readability */
 #poker-root select option{color:#111111;background:#ffffff;}
-/* Hotkey hints in setup */
-#poker-root .setup-hint kbd{font-family:monospace;font-size:.75em !important;}
 
 /* ── HUD elements ────────────────────────────────────────────── */
 #poker-root #turn-bar{text-align:center;font-size:.98em;color:#c8d0a0;margin-bottom:6px;padding:7px 12px;background:rgba(0,0,0,.35);border-radius:8px;border:1px solid #2a3a1a;}
@@ -100,20 +95,12 @@
 @keyframes poker-fadeIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
 #poker-root .pp{color:#e8c0ff;text-shadow:0 0 8px #c080ff88;}
 
-/* ── Wait / Setup screens ────────────────────────────────────── */
+/* ── Wait screen ────────────────────────────────────── */
 #poker-root .wait-screen{text-align:center;padding:60px 20px;}
 #poker-root .wait-screen .wt{font-family:var(--cg-font-title,'Caveat'),cursive;font-size:1.4em;color:#f0c040;margin-bottom:14px;}
 #poker-root .wait-screen .ws{font-size:1.05em;color:#a0c870;}
 #poker-root .wait-spin{font-size:2.5em;margin-top:20px;animation:poker-spin 4s linear infinite;display:inline-block;}
 @keyframes poker-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-#poker-root #setup-area{max-width:860px;margin:0 auto;padding:20px;text-align:center;}
-#poker-root #setup-area h2{font-family:var(--cg-font-title,'Caveat'),cursive;color:#f0c040;margin-bottom:14px;font-size:1.35em;}
-#poker-root .setup-players{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 14px 10px;}
-#poker-root .setup-player{display:flex;flex-direction:column;gap:5px;background:rgba(0,0,0,.4);border:1px solid #3a2a0a;border-radius:12px;padding:10px 12px;}
-#poker-root .setup-player label{color:#a0c870;font-size:.82em;letter-spacing:.5px;border-bottom:1px solid rgba(255,255,255,.06);padding-bottom:5px;margin-bottom:1px;}
-#poker-root .setup-preview{display:flex;align-items:center;gap:7px;font-size:.87em;color:#e8c0ff;min-height:26px;}
-#poker-root .setup-preview img{width:26px;height:26px;border-radius:50%;object-fit:cover;border:1px solid #7a5020;}
-#poker-root .setup-user{font-size:.76em;color:#80b0ff;margin-top:2px;}
 
 /* ── Settings app ────────────────────────────────────────────── */
 .poker-settings-app .window-content{padding:0;background:#0d1a0f;color:#e8d9a0;font-family:var(--cg-font,'Caveat'),cursive;display:flex;flex-direction:column;overflow:hidden;max-height:calc(100vh - 140px);}
@@ -160,35 +147,6 @@
 
 
 /* ══════════════════════════════════════════════════════════════
-   LOBBY — game selection screen
-   ══════════════════════════════════════════════════════════════ */
-#poker-root #lobby-games{
-  display:flex;flex-direction:column;gap:7px;padding:8px 20px 16px;
-}
-#poker-root .game-card{
-  background:rgba(0,0,0,.48);border:2px solid #4a2e0a;border-radius:12px;
-  padding:11px 16px;cursor:pointer;
-  transition:border-color .2s,box-shadow .2s,background .2s;
-  display:flex;flex-direction:row;align-items:center;gap:14px;
-}
-#poker-root .game-card:hover{
-  border-color:#f0c040;box-shadow:0 0 14px #f0c04044;background:rgba(0,0,0,.65);
-}
-#poker-root .game-icon{
-  font-size:1.55em;line-height:1;color:#f0c040;
-  text-align:center;min-width:40px;flex-shrink:0;
-  text-shadow:0 0 10px #f0c04055;
-}
-#poker-root .game-info{flex:1;min-width:0;}
-#poker-root .game-name{
-  font-family:var(--cg-font-title,'Caveat'),cursive;font-size:.95em;color:#f0c040;
-  letter-spacing:2px;margin-bottom:1px;
-}
-#poker-root .game-desc{
-  font-size:.75em;color:#7a9060;line-height:1.3;
-}
-
-/* ══════════════════════════════════════════════════════════════
    DURAK
    ══════════════════════════════════════════════════════════════ */
 #poker-root .durak-slot{
@@ -229,70 +187,9 @@
   font-size:13px;font-weight:bold;color:#80b0ff;line-height:1;margin-top:2px;
 }
 
-/* ── Lobby important NPC section ─────────────────────────── */
-#poker-root details.npc-imp-section{
-  margin:0 14px 6px;background:rgba(0,0,0,.35);
-  border:1px solid #3a2a08;border-radius:8px;
-}
-#poker-root details.npc-imp-section summary{
-  padding:7px 14px;cursor:pointer;
-  font-family:var(--cg-font-title,'Caveat'),cursive;font-size:.88em;
-  color:#c8a050;user-select:none;list-style:none;
-}
-#poker-root details.npc-imp-section summary::-webkit-details-marker{display:none;}
-#poker-root details.npc-imp-section summary::marker{display:none;}
-#poker-root .npc-imp-count{
-  display:inline-block;background:rgba(240,192,64,.18);border:1px solid #c8a05077;
-  border-radius:10px;padding:0 7px;font-size:.78em;margin-left:6px;color:#f0c040;
-}
-#poker-root .npc-imp-list{
-  padding:4px 12px 10px;display:flex;flex-wrap:wrap;gap:5px;
-}
-#poker-root .npc-imp-row{
-  display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.3);
-  border:1px solid #2a3a1a;border-radius:6px;padding:4px 10px;
-  cursor:pointer;font-size:.8em;color:#7a9060;
-  transition:border-color .2s,color .2s,background .2s;
-}
-#poker-root .npc-imp-row:hover{border-color:#f0c04066;color:#c8a050;}
-#poker-root .npc-imp-row.is-imp{
-  border-color:#f0c040;color:#f0c040;background:rgba(240,192,64,.1);
-}
-#poker-root .npc-imp-row input{cursor:pointer;accent-color:#f0c040;}
-
-/* ── Lobby vote bar ───────────────────────────────────────── */
-#poker-root .vote-bar{
-  font-size:.75em;color:#c8a050;
-  padding:3px 10px;background:rgba(240,192,64,.07);
-  border-radius:6px;min-width:100px;max-width:200px;
-  text-align:center;flex-shrink:0;
-}
-#poker-root .game-action-hint{
-  font-size:.78em;color:#80b0ff;
-  flex-shrink:0;min-width:80px;text-align:right;
-}
-#poker-root .game-action-hint.gm{color:#c8a05099;}
-#poker-root .game-action-hint.voted{color:#80ff80;}
-/* Voted game card highlight */
-#poker-root .game-card.voted{
-  border-color:#30ff70;box-shadow:0 0 14px #30ff7044;
-}
-
 /* ══════════════════════════════════════════════════════════════
-   POKER — blinds in setup, history table
+   POKER — history table
    ══════════════════════════════════════════════════════════════ */
-
-/* Blinds input row in setup */
-#poker-root .setup-blinds{
-  display:flex;align-items:center;flex-wrap:wrap;gap:8px;
-  padding:10px 14px;background:rgba(0,0,0,.3);
-  border-radius:8px;margin:8px 14px;border:1px solid #2a4020;
-  font-family:'Times New Roman',Times,serif;font-size:13px;color:#c0e0a0;
-}
-#poker-root .setup-blinds input{
-  background:#1a2a1a;border:1px solid #3a5a3a;border-radius:4px;
-  color:#f0c040;padding:3px 6px;text-align:center;font-size:14px;
-}
 
 /* History table */
 #poker-root .hist-table{

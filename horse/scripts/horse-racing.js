@@ -94,6 +94,13 @@ function getState() {
 }
 async function saveState(s) { await game.settings.set(MODULE_ID, "raceState", s); }
 async function saveBalances(b) { await game.settings.set(MODULE_ID, "playerBalances", b); }
+/** Забег и деньги — одним запросом: оборвись связь между двумя, выигрыш заплатили бы второй раз. */
+async function saveBoth(s, b) {
+  const doc = (key) => game.settings.get(MODULE_ID, key, { document: true });
+  if (!doc("raceState")._id) await saveState(getState());
+  if (!doc("playerBalances")._id) await saveBalances(getBalances());
+  await Setting.implementation.updateDocuments([["raceState", s], ["playerBalances", b]].map(([key, v]) => ({ _id: doc(key)._id, value: JSON.stringify(v) })));
+}
 
 // Забег рассчитан в своём времени, а показываем мы его быстрее: вдвое, с кнопкой ×2 — вчетверо.
 // startedAt — когда забег начался бы, если бы всё время шёл с нынешней скоростью.
@@ -185,10 +192,9 @@ const gmPlaceBet = oneByOne(async (userId, bet) => {
   if (!isGM) {
     if (!(bal[userId] >= amt)) return;
     bal[userId] -= amt;
-    await saveBalances(bal);
   }
   s.bets.push({ id: foundry.utils.randomID(), uid: userId, type, pick, amt, k: betOdds(s, type, pick) });
-  await saveState(s);
+  await saveBoth(s, bal);
 });
 
 const gmCancelBet = oneByOne(async (userId, id) => {
@@ -197,8 +203,9 @@ const gmCancelBet = oneByOne(async (userId, id) => {
   const i = s.bets.findIndex((b) => b.id === id && b.uid === userId);
   if (i < 0) return;
   const [b] = s.bets.splice(i, 1);
-  if (!game.users.get(userId)?.isGM) { const bal = getBalances(); bal[userId] = (bal[userId] || 0) + b.amt; await saveBalances(bal); }
-  await saveState(s);
+  const bal = getBalances();
+  if (!game.users.get(userId)?.isGM) bal[userId] = (bal[userId] || 0) + b.amt;
+  await saveBoth(s, bal);
 });
 
 const gmOpenBets = oneByOne(async () => {
@@ -218,7 +225,7 @@ const gmCancelRace = oneByOne(async () => {
   const bal = getBalances();
   for (const b of s.bets) if (!game.users.get(b.uid)?.isGM) bal[b.uid] = (bal[b.uid] || 0) + b.amt;
   s.bets = []; s.phase = "setup"; s.odds = null;
-  await saveBalances(bal); await saveState(s);
+  await saveBoth(s, bal);
   ChatMessage.create({ content: T("Chat.BetsCancelled") });
 });
 
@@ -227,7 +234,7 @@ const gmStart = oneByOne(async (forced) => {
   const s = getState();
   if (s.phase !== "betting") return;
   let seed = randomSeed(), boost = null;
-  if (s.horses[forced]) ({ seed, boost = null } = RaceSim.forceWinner(s.horses, forced, seed));
+  if (s.horses[forced]) ({ seed, boost = null } = await RaceSim.forceWinner(s.horses, forced, seed));
   const race = RaceSim.simulate(s.horses, seed, { boost });
   // field — снимок лошадей на старте: форма и конюшня потом меняются, а повтор забега должен совпадать
   Object.assign(s, { phase: "racing", seed, boost, field: foundry.utils.deepClone(s.horses), startedAt: game.time.serverTime, T: race.T, order: race.order });
@@ -270,7 +277,7 @@ const gmResolve = oneByOne(async () => {
     hr.form = [place + 1, ...(hr.form || [])].slice(0, 5);
   });
   s.phase = "results"; s.result = { order, pays };
-  await saveBalances(bal); await saveState(s);
+  await saveBoth(s, bal);
   const cur = currencyName();
   const name = (i) => `№${i + 1} ${esc(s.field[i].name)}`;
   const won = pays.filter((p) => p.win);
@@ -288,10 +295,12 @@ const gmSaveStable = oneByOne(async (horses) => {
   await saveState(s);
 });
 
-const gmAddMoney = oneByOne(async (ids, amt) => {
+const gmAddMoney = oneByOne(async (ids, amt, all) => {
   const bal = getBalances();
   for (const id of ids) bal[id] = (bal[id] || 0) + amt;
   await saveBalances(bal);
+  const target = all ? T("Chat.AllPlayers") : esc(game.users.get(ids[0])?.name ?? "");
+  ChatMessage.create({ content: T("Chat.Given", { amount: amt, currency: esc(currencyName()), target }) });
 });
 
 const GM_OPS = { open: gmOpenBets, cancel: gmCancelRace, start: gmStart, fast: gmSetFast, stable: gmSaveStable, money: gmAddMoney };
@@ -309,9 +318,8 @@ async function gmGive() {
     { action: "no", label: T("Give.Cancel") }]
   });
   if (!res || typeof res !== "object" || res.amt < 1) return;
-  await asGM("money", res.who === "all" ? players.map((u) => u.id) : [res.who], res.amt);
-  const target = res.who === "all" ? T("Chat.AllPlayers") : esc(game.users.get(res.who)?.name ?? "");
-  ChatMessage.create({ content: T("Chat.Given", { amount: res.amt, currency: esc(currencyName()), target }) });
+  const all = res.who === "all";
+  asGM("money", all ? players.map((u) => u.id) : [res.who], res.amt, all);
 }
 
 function openApp() {
@@ -453,7 +461,7 @@ class HorseRacingApp extends ApplicationV2 {
   }
 
   async close(o) {
-    this.#stopRace(); this.ro?.disconnect();
+    this.#stopRace(); this.ro?.disconnect(); clearTimeout(this.betTimer);
     if (HorseRacingApp.instance === this) { HorseRacingApp.instance = null; dropSheets(); }
     return super.close(o);
   }
@@ -469,6 +477,7 @@ class HorseRacingApp extends ApplicationV2 {
     const s = getState();
     this.rs = s;
     if (s.phase === "racing" || s.phase === "results") {
+      this.forced = -1;                 // назначен на один забег
       const key = `${s.seed}|${game.settings.get(MODULE_ID, "raceView")}`;
       if (this.raceKey !== key || force) this.#buildRace(s);   // выплаты к идущему забегу добавит #finale
       else this.#setRate(rateOf(s));
@@ -602,6 +611,8 @@ class HorseRacingApp extends ApplicationV2 {
       if (!placeBet(bet)) return;
       this.betsBefore = s.bets.filter((b) => b.uid === game.user.id).length;
       sl.pick = []; redraw();
+      clearTimeout(this.betTimer);      // ГМ мог в эту минуту перезагружать страницу
+      this.betTimer = setTimeout(() => { if (this.betsBefore == null) return; this.betsBefore = null; ui.notifications.warn(T("Notif.BetLost")); }, 6000);
     });
     act("open", openBets);
     act("openall", () => emit({ type: "openApp" }));

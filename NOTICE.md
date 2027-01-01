@@ -29,7 +29,8 @@ Red Wave, Stained Glass) are original Blender renders made for this module.
 
 The table props in `poker/assets/dle/` (frame, tiles, seals, leather,
 felt and others) are original Blender renders made for this module. The scripts
-that render them are in `tools/dle/` of the repository.
+that render them are in `tools/dle/` of the repository. The game pictures in
+`poker/assets/lobby/` are composed from the module's own art by `tools/lobby/`.
 
 ## Sounds
 

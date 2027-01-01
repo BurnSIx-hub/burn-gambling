@@ -6,7 +6,7 @@
 // партию подхватывает другой ГМ: у ГМов копия полная.
 // ============================================================
 
-import { SOCKET_NAME, bus, L, activePlayers, liveTable } from "./bus.mjs";
+import { SOCKET_NAME, bus, L, liveTable } from "./bus.mjs";
 import { PokerApp }       from "./poker-app.mjs";
 import { BlackjackApp }   from "./blackjack-app.mjs";
 import { DurakApp }       from "./durak-app.mjs";
@@ -20,7 +20,7 @@ import { DleGame }        from "./dle-game.mjs";
 import { LobbyApp }       from "./lobby-app.mjs";
 import { PokerSettings, PokerSettingsApp } from "./poker-settings.mjs";
 import { viewFor, splitState, ownsSeat } from "./state-view.mjs";
-import { isMainTab }      from "../../scripts/one-tab.mjs";
+import { isMainTab, onMainTab, claimTab, otherTabs }      from "../../scripts/one-tab.mjs";
 
 const SEAT = "seat", GM = "gm";          // кому можно звать метод движка
 const TABLES = {
@@ -54,9 +54,9 @@ bus.sound = (name, wait) => {
 // Игрок не получает ни колоды, ни чужих рук: их можно прочитать из консоли.
 const TAB = foundry.utils.randomID();   // своё же сообщение приходит обратно: сервер шлёт его всем вкладкам адресата
 function emitState(users, light = false) {
-  const { state, ...head } = bus.last, players = activePlayers();
+  const { state, ...head } = bus.last;
   for (const u of users) {
-    const view = viewFor(head.kind, state, u, players);
+    const view = viewFor(head.kind, state, u);
     bus.emit("STATE", { ...head, state: light && u.isGM ? splitState(head.kind, view)[0] : view }, [u.id]);
   }
 }
@@ -66,7 +66,8 @@ let led = null, term = 0, sentKey = null;
 const outranked = (a, b) => a.term < b.term || (a.term === b.term && a.tab < b.tab);
 bus.sendState = (engine) => {
   if (bus.game !== engine) return;      // партию уже ведёт другой, а этот движок ждал записи денег
-  if (led !== engine) { led = engine; sentKey = null; term = Math.max(game.time.serverTime, (bus.last?.term ?? 0) + 1); }
+  joining = false;                      // ведём сами: своё у другой вкладки уже не спрашиваем
+  if (led !== engine) { claimTab(); led = engine; sentKey = null; term = Math.max(game.time.serverTime, (bus.last?.term ?? 0) + 1); }
   setLast({ kind: engine.constructor.KIND, state: engine.S, lead: game.user.id, tab: TAB, term });
   // Список на сотни имён нужен другим ГМам один раз за загадку, а не с каждым ходом
   const light = sentKey !== null && sentKey === engine.S.poolKey;
@@ -95,13 +96,14 @@ function restoreSession() {
 }
 
 // Пока ГМа не было, стол мог уйти к другому: сперва спрашиваем остальных ГМов
-// и поднимаем своё, только когда каждый ответил, что партию не ведёт.
+// и поднимаем своё, только когда каждый ответил, что партию не ведёт. Другую свою вкладку
+// тоже ждём: партию могла подхватить она, и старый снимок сыграл бы кон второй раз.
 let waiting = null;
 function askGMs() {
-  waiting = new Set(game.users.filter(u => u.isGM && u.active && !u.isSelf).map(u => u.id));
+  waiting = new Set(game.users.filter(u => u.isGM && u.active).map(u => u.id)).add(game.user.id);
   bus.emit("SYNC");
-  if (waiting.size) setTimeout(noTable, 4000);   // чья-то вкладка не отвечает
-  else noTable();
+  setTimeout(async () => { if (!await otherTabs()) noTable(game.user); }, 1000);
+  setTimeout(noTable, 4000);           // чья-то вкладка не отвечает
 }
 function noTable(user) {
   if (!waiting) return;
@@ -116,8 +118,18 @@ function takeOver(user) {
     new TABLES[t.kind].Game(t.state).push();
 }
 
+/**
+ * Партию вела другая вкладка этого же ГМа. Сервер не скажет, когда её закроют, поэтому
+ * ведёт та, что открыта последней, и та, в которой ГМ ходит.
+ */
+function takeFromTab() {
+  const t = liveTable();
+  if (t && !bus.game && t.lead === game.user.id) new TABLES[t.kind].Game(t.state).push();
+}
+
 /** Ход: в свой движок, а если партию ведёт другой ГМ — ему. */
 bus.request = (kind, method, data) => {
+  if (!bus.game && bus.last?.kind === kind) takeFromTab();
   if (bus.game?.constructor.KIND === kind) { bus.game[method](data); return; }
   const lead = game.users.get(bus.last?.lead);
   if (lead?.active) bus.emit("REQ", { kind, method, data }, [lead.id]);
@@ -133,7 +145,7 @@ function onRequest({ kind, method, data = {} }, sender) {
   const access = Object.hasOwn(TABLES[kind].methods, method) ? TABLES[kind].methods[method] : null;
   if (!access) return;
   // Игрок ходит только за своё место, а раздаёт и вскрывает только ГМ
-  if (!sender.isGM && (access !== SEAT || !ownsSeat(kind, bus.game.S.players, data.playerIdx, sender, activePlayers()))) {
+  if (!sender.isGM && (access !== SEAT || !ownsSeat(bus.game.S.players, data.playerIdx, sender))) {
     console.warn(`burn-gambling | ${kind}.${method}: ${sender.name} не сидит на этом месте`);
     return;
   }
@@ -143,9 +155,10 @@ function onRequest({ kind, method, data = {} }, sender) {
 
 /** Кто-то вошёл или перезагрузил страницу: отдаём ему стол и голосование. */
 function syncUser(user) {
-  if (bus.game && liveTable()) emitState([user]);
+  // И о пустом столе: иначе вернувшийся ГМ поднял бы старый снимок, и сыгранный кон оплатили бы снова
+  if (bus.game && (liveTable() || user.isGM)) emitState([user]);
   else if (user.isGM) bus.emit("NO_TABLE", {}, [user.id]);
-  if (!user.isGM && bus.lobby?.rendered && bus.lobby.step === "games") bus.emit("OPEN_LOBBY", bus.lobby.publicState(), [user.id]);
+  if (!user.isGM && bus.lobby?.rendered && bus.lobby._voting) bus.emit("OPEN_LOBBY", bus.lobby.publicState(), [user.id]);
 }
 
 let joining = true;        // первое состояние после загрузки страницы открывает игроку его стол
@@ -162,9 +175,10 @@ const FROM_GM = {
     dropSession();
     setLast({ kind, state, lead: sender.id, tab, term });
     if (joining && !game.user.isGM && state.players.some(p => p.userId === game.user.id)) bus.openTable(kind);
+    if (joining && isMainTab()) takeFromTab();
     joining = false;
   },
-  NO_TABLE(_data, sender) { noTable(sender); },
+  NO_TABLE(_data, sender) { if (!sender.isSelf) noTable(sender); },
   OPEN_TABLE({ kind }) { bus.lobby?.receive({ step: "players", votes: {} }); bus.openTable(kind); },
   OPEN_LOBBY(data) { (bus.lobby ??= new LobbyApp()).receive(data); bus.openLobby(); },   // сперва состояние: заголовок окна пишется при открытии
   LOBBY_STATE(data) { bus.lobby?.receive(data); },
@@ -204,7 +218,7 @@ bus.openLobby = (only) => {
 };
 bus.openLobbyForAll = (step) => {
   bus.openLobby();
-  if (step) bus.lobby.setStep(step);
+  bus.lobby.setStep(step ?? bus.lobby.step);      // и без шага: голоса снова собираем мы
   bus.emit("OPEN_LOBBY", bus.lobby.publicState());
 };
 bus.openSettings = () =>
@@ -240,6 +254,7 @@ Hooks.once("ready", () => {
   // Идёт партия — сразу к столу, иначе к выбору загадки
   game.burnGambling.openDle = () => liveTable()?.kind === "dle" ? bus.openTable("dle") : bus.openLobby("dle");
   game.socket.on(SOCKET_NAME, onMessage);
+  onMainTab(takeFromTab);              // вкладку, что вела партию, закрыли
   if (game.user.isGM) askGMs();
   else bus.emit("SYNC");
 });
@@ -247,8 +262,9 @@ Hooks.once("ready", () => {
 // Игрок пропал или вернулся: места без игрока ведёт ГМ, и кнопки надо перерисовать
 Hooks.on("userConnected", (user, connected) => {
   if (!connected) takeOver(user);
-  else if (user.isGM && bus.game && liveTable()) emitState([user]);   // была только связь: у него мог остаться свой движок
+  else if (user.isGM && bus.game) emitState([user]);   // была только связь: у него мог остаться свой движок
   for (const app of Object.values(bus.apps)) if (app.rendered && app.table.phase !== "setup") app.draw();
+  bus.refreshSeats();
 });
 
 Hooks.on("getSceneControlButtons", controls => {

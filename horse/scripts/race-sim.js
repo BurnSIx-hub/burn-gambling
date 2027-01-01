@@ -166,11 +166,14 @@
   }
   /**
    * Зерно, при котором победит лошадь winner (её назначил мастер). Слабая сама может
-   * не выиграть никогда, поэтому после каждой серии неудач ей добавляется скорость.
+   * не выиграть никогда, поэтому после долгих неудач ей добавляется скорость. Прибавку видно в
+   * настройке мира, зерно — нет: оно той же длины, что у честного забега.
    */
-  function forceWinner(horses, winner, from) {
+  async function forceWinner(horses, winner, from) {
+    let slice = performance.now();
     for (let k = 0; k < 3000; k++) {
-      const seed = (from + k * 2654435761) >>> 0, up = Math.floor(k / 40) * 0.01;
+      const seed = (from + k * 2654435761) >>> 1, up = Math.max(0, Math.floor((k - 360) / 40)) * 0.01;
+      if (performance.now() - slice > 12) { await new Promise(r => setTimeout(r)); slice = performance.now(); }
       const boost = up ? { [winner]: 1 + up } : undefined;
       if (simulate(horses, seed, { boost, upTo: 1 }).order[0] === winner) return { seed, boost };
     }

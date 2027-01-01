@@ -7,7 +7,7 @@
 // (ГМ перезагрузился, начали другую игру) никому ничего не стоит.
 // ============================================================
 
-import { MODULE_ID, L, r2 } from "./bus.mjs";
+import { MODULE_ID, L, LF, r2 } from "./bus.mjs";
 
 export const CURRENCY_KEYS = ["cp", "sp", "ep", "gp", "pp"];
 
@@ -56,16 +56,38 @@ export function getActorFunds(actor, stakes) {
 export const startingFunds = (actor, stakes) =>
   isCurrencyMode(stakes) ? getActorFunds(actor, stakes) : stakes.stack;
 
-/** Итоги кона — на листы. nets: [{ actorId, net }]. */
-export async function settleFunds(nets, stakes) {
-  if (!isCurrencyMode(stakes)) return;
+/**
+ * Итоги кона — на листы. nets: [{ actorId, name, net }]; bank — платит и получает банк дилера, а не соседи.
+ * Монеты из воздуха не берутся: чего на листе проигравшего уже нет (потратил посреди кона, персонажа
+ * удалили), того не получит и выигравший. Возвращает, сколько недостало.
+ */
+export async function settleFunds(nets, stakes, { bank = false } = {}) {
+  if (!isCurrencyMode(stakes)) return 0;
   const sum = new Map();                   // один персонаж мог сидеть на двух местах
-  for (const { actorId, net } of nets) if (net && game.actors.get(actorId)?.system?.currency) sum.set(actorId, r2((sum.get(actorId) ?? 0) + net));
-  const after = (id) => ({ [`system.currency.${stakes.key}`]: Math.max(0, r2((Number(game.actors.get(id).system.currency[stakes.key]) || 0) + sum.get(id))) });
-  if (!sum.size) return;
-  try {   // всем одним запросом: закрой ведущий вкладку посреди выплаты, половина стола осталась бы без денег
-    await Actor.implementation.updateDocuments([...sum.keys()].map(id => ({ _id: id, ...after(id) })));
-  } catch (e) {
-    console.error(`burn-gambling | не удалось записать итог кона: ${[...sum].map(([id, n]) => `${game.actors.get(id)?.name} ${n}`).join(", ")} ${stakes.key}`, e);
+  for (const { actorId, name, net } of nets) if (net) { const s = sum.get(actorId) ?? { name, net: 0 }; s.net = r2(s.net + net); sum.set(actorId, s); }
+  const purse = (id) => game.actors.get(id)?.system?.currency, coins = (id) => Math.max(0, Number(purse(id)?.[stakes.key]) || 0);
+  const all = [...sum], list = (rows) => rows.map(([name, n]) => `${name} ${fmt(n, stakes)}`).join(", ");
+  const tell = (key, rows) => { if (rows.length) ui.notifications.warn(LF(key, { list: list(rows) }), { permanent: true }); };
+
+  const short = [];
+  for (const [id, s] of all) if (s.net < 0 && coins(id) < -s.net) { short.push([s.name, r2(-s.net - coins(id))]); s.net = -coins(id); }
+  const lack = r2(short.reduce((t, [, n]) => t + n, 0)), winners = all.filter(([, s]) => s.net > 0);
+  if (lack && !bank && winners.length) {
+    const total = winners.reduce((t, [, s]) => t + s.net, 0);
+    let rest = r2(total - lack);
+    for (const [, s] of winners) { s.was = s.net; s.net = toUnit(s.net * (total - lack) / total, stakes); rest = r2(rest - s.net); }
+    for (const [, s] of winners) { const d = Math.min(rest, s.was - s.net); s.net = r2(s.net + d); rest = r2(rest - d); }   // остаток от деления
   }
+  tell("Stakes.Short", short);
+  tell("Stakes.NoSheet", winners.filter(([id, s]) => s.net > 0 && !purse(id)).map(([, s]) => [s.name, s.net]));
+
+  const rows = all.filter(([id, s]) => s.net && purse(id));
+  if (!rows.length) return lack;
+  try {   // всем одним запросом: закрой ведущий вкладку посреди выплаты, половина стола осталась бы без денег
+    await Actor.implementation.updateDocuments(rows.map(([id, s]) => ({ _id: id, [`system.currency.${stakes.key}`]: r2(coins(id) + s.net) })));
+  } catch (e) {
+    console.error("burn-gambling | не удалось записать итог кона", e);
+    tell("Stakes.NotSaved", rows.map(([, s]) => [s.name, s.net]));
+  }
+  return lack;
 }

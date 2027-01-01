@@ -296,3 +296,139 @@
 .dle .snug .dle-look .dle-frame > span{font-size:54px;}
 #poker-root.dle .snug .dle-pickmode{gap:8px;}
 @media (prefers-reduced-motion:reduce){#poker-root.dle *{animation:none !important;}}
+
+/* ══ Выбор игры: картина в золотой раме и список на пергаменте.
+   Рама стола, сукно и кнопка — те же, что у «Угадай, кто» (корень окна носит класс dle). */
+#lobby-app .window-content,#poker-table-app .window-content:has(.lobby-pick){container-type:size;}
+#lobby-app .window-header{background:linear-gradient(#3b2415,#1d110a);border-bottom-color:#0e0805;}
+#poker-root.lobby-pick{height:100%;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:center;font-family:Signika,sans-serif;--rest:262px;}
+.lobby-pick .lb-left{min-width:0;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;}
+.lobby-pick .lb-left:has(#lobby-table){--rest:324px;}
+.lobby-pick .lb-left .dle-frame{width:min(100%,520px,max(110px,100cqh - var(--rest)));margin:0;}
+.lobby-pick .dle-frame > img{opacity:0;transition:opacity .22s;}
+.lobby-pick .dle-frame > img.on{opacity:1;}
+#poker-root.lobby-pick h2{font-family:'Modesto Condensed',Signika,serif;font-weight:700;line-height:1;}
+#poker-root.lobby-pick .lb-text h2{font-size:46px;color:#ffe2a0;text-shadow:0 2px 2px #000,0 0 5px #0008;}
+.lobby-pick .lb-text p{font-size:16px;line-height:1.3;color:#d8ceb6;text-shadow:0 1px 2px #000;padding-top:5px;}
+.lobby-pick .lb-acts{display:flex;flex-direction:column;align-items:center;gap:8px;}
+.lobby-pick .lb-acts .btn-row{padding:0;margin:0;}
+#poker-root.lobby-pick #lobby-start{min-height:50px;padding:0 34px;font-size:18px;}
+.lobby-pick .lb-wait{min-height:50px;display:grid;place-items:center;font-size:17px;color:#ead9b8;text-shadow:0 1px 2px #000;}
+
+.lobby-pick .lb-paper{min-width:0;max-height:100%;display:flex;flex-direction:column;padding:4px 2px 2px 8px;border:30px solid transparent;border-image:url('../assets/lobby/paper.webp') 60 fill/30px stretch;filter:drop-shadow(6px 9px 6px rgba(0,0,0,.55));color:#2b190a;}
+#poker-root.lobby-pick .lb-paper h2{font-size:clamp(28px,6.2cqh,42px);color:#4a1a10;padding-bottom:8px;}
+.lobby-pick .lb-paper.short{border-image-source:url('../assets/dle/paper.webp');}   /* две игры: лист лежит */
+.lobby-pick #lobby-games{min-height:0;overflow:hidden auto;display:flex;flex-direction:column;scrollbar-width:thin;scrollbar-color:#8a6a3a transparent;}
+#poker-root.lobby-pick .lb-paper .lb-game{flex:none;display:flex;align-items:center;gap:8px;width:100%;min-height:clamp(34px,7.9cqh,62px);margin:0;padding:0 2px;border:0;border-image:none;background:none;box-shadow:none;filter:none;text-shadow:none;text-align:left;font:700 clamp(24px,5.3cqh,42px)/1 'Modesto Condensed',Signika,serif;color:#2b190a;transition:color .15s;}
+#poker-root.lobby-pick .lb-paper .lb-game:hover{color:#6d2113;}
+#poker-root.lobby-pick .lb-paper .lb-game.on{color:#8a1c12;}
+#poker-root.lobby-pick .lb-paper :is(.lb-game,.lb-link):focus-visible{outline:2px solid #8a5a20;outline-offset:-2px;}
+.lobby-pick .lb-votes{flex:1;min-width:0;display:flex;justify-content:flex-end;}
+.lobby-pick .lb-medal{position:relative;flex:none;width:clamp(32px,6.6cqh,44px);aspect-ratio:1;filter:drop-shadow(2px 4px 2px rgba(0,0,0,.5));}
+.lobby-pick .lb-medal + .lb-medal{margin-left:calc(clamp(32px,6.6cqh,44px)*-.28);}
+.lobby-pick .lb-medal > *{position:absolute;inset:9%;width:82%;height:82%;border-radius:50%;object-fit:cover;object-position:50% 8%;background:#2a1c12;}
+.lobby-pick .lb-medal > b{display:grid;place-items:center;font-size:18px;color:#ffe2a0;}
+.lobby-pick .lb-medal::after{content:"";position:absolute;inset:0;background:url('../assets/dle/medal.webp') center/100% 100%;}
+.lobby-pick .lb-lineup{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding-top:10px;font-size:15px;color:#4f3618;}
+#poker-root.lobby-pick .lb-paper .lb-link{min-height:28px;padding:0;border:0;border-image:none;background:none;box-shadow:none;filter:none;text-shadow:none;font-size:15px;color:#4a2a10;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#8a6a3a;}
+#poker-root.lobby-pick .lb-paper .lb-link:hover{color:#8a1c12;}
+
+/* ══ Рассадка: стол на шесть мест и список персонажей. Сцена — сама себе контейнер: всё на ней в её долях. */
+#poker-root.lb-seats{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);}
+.lb-seats .lb-left{height:100%;max-height:900px;gap:9px;padding-bottom:5px;}
+.lb-seats .st-scene{position:relative;flex:1;min-height:0;width:min(100%,660px);container-type:size;}
+.lb-seats .st-scene::before{content:"";position:absolute;left:50%;top:50%;width:min(78cqw,76cqh);aspect-ratio:1;translate:-50% -50%;background:url('../assets/lobby/table.webp') center/100% 100%;filter:drop-shadow(7px 11px 7px rgba(0,0,0,.6));}
+.lb-seats .st-seat{position:absolute;left:var(--x);top:var(--y);translate:-50% 0;width:33cqw;display:flex;flex-direction:column;align-items:center;gap:1px;}
+.st-seat:nth-child(1){--x:28%;--y:0%;}
+.st-seat:nth-child(2){--x:72%;--y:0%;}
+.st-seat:nth-child(3){--x:83%;--y:34%;}
+.st-seat:nth-child(4){--x:72%;--y:68%;}
+.st-seat:nth-child(5){--x:28%;--y:68%;}
+.st-seat:nth-child(6){--x:17%;--y:34%;}
+#poker-root.lobby-pick .st-face{flex:none;min-height:0;padding:0;border:0;border-image:none;border-radius:50%;filter:none;}
+/* под кругом две строки: имя размером --f и игрок */
+.lb-seats .st-seat{--f:clamp(14px,4.4cqw,19px);--m:max(24px,min(34cqh - 28px - 1.25*var(--f),23cqw,21cqh));}
+.lb-seats .st-face .lb-medal{display:block;width:var(--m);}
+.lb-seats .st-face .lb-medal > b{font:700 calc(var(--m)*.42)/1 'Modesto Condensed',Signika,serif;}
+.lb-seats .st-name{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:var(--f);line-height:1.25;font-weight:600;color:#ffe2a0;text-shadow:0 1px 2px #000,0 0 4px #000,0 0 7px #000;}
+.lb-seats .st-seat.empty{opacity:.62;}
+.lb-seats .st-seat.empty .lb-medal{background:radial-gradient(#0009 55%,transparent 66%);border-radius:50%;}
+.lb-seats .st-seat.empty .st-name{font-weight:400;color:#e2d8c0;}
+.lb-seats .st-seat.empty:is(.next,:hover){opacity:1;}
+.lb-seats .st-seat.next .st-name{color:#ffe2a0;}
+#poker-root.lobby-pick .st-seat select{max-width:100%;width:auto;height:24px;min-height:0;padding:0 20px 0 6px;border:0;border-radius:0;font-family:Signika,sans-serif;font-size:14px;line-height:24px;text-align:center;text-overflow:ellipsis;field-sizing:content;color:#e2d8c0;text-shadow:0 1px 2px #000,0 0 4px #000,0 0 7px #000;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23e2d8c0' stroke-width='1.6'/%3E%3C/svg%3E") right 5px center/10px no-repeat;box-shadow:none;appearance:none;}
+#poker-root.lobby-pick .st-seat select:hover{color:#ffe2a0;}
+#poker-root.lobby-pick .st-seat select:focus-visible{outline:2px solid var(--gold);outline-offset:-1px;box-shadow:none;}
+#poker-root.lobby-pick .st-seat option{text-shadow:none;}
+.lb-seats .lb-text p{padding-top:2px;}
+#poker-root.lb-seats .lb-text h2{font-size:40px;}
+#poker-root.lb-seats :is(#lobby-next,#btn-start){min-height:50px;padding:0 30px;font-size:18px;}
+#poker-root.lb-seats button:disabled{opacity:1;color:#a5967a;cursor:default;filter:var(--sh) saturate(.5) brightness(.8);}
+.lb-seats .st-keys{font-size:13px;color:#c9bda3;text-shadow:0 1px 2px #000;}
+#poker-root.lb-seats kbd{font:600 13px Signika,sans-serif;padding:0;border:0;background:none;box-shadow:none;color:#e9c67c;}
+.lb-seats .st-stakes{font-size:15px;color:#e9c67c;text-shadow:0 1px 2px #000;}
+.lb-seats .st-blinds{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 22px;font-size:15px;color:#ead9b8;text-shadow:0 1px 2px #000;}
+#poker-root.lb-seats .st-blinds input{width:72px;height:38px;margin-left:6px;padding:0 8px;text-align:center;font-family:Signika,sans-serif;font-size:18px;color:var(--ink);background:url('../assets/dle/paper.webp') center/100% 100%;border:0;box-shadow:none;}
+
+.lb-seats .st-paper{height:min(100%,760px);}
+#poker-root.lb-seats .st-find{flex:none;width:100%;height:36px;margin-bottom:6px;padding:0 4px;font-family:Signika,sans-serif;font-size:17px;color:var(--ink);background:none;border:0;border-bottom:2px solid #8a6a3a;border-radius:0;box-shadow:none;}
+#poker-root.lb-seats .st-find:focus{border-bottom-color:#8a1c12;}
+#poker-root.lb-seats .st-find::placeholder{color:#6b4c26;opacity:1;}
+.lb-seats .st-list{flex:1;min-height:0;padding-bottom:12px;mask:linear-gradient(#000 calc(100% - 20px),transparent);overflow:hidden auto;display:flex;flex-direction:column;scrollbar-width:thin;scrollbar-color:#8a6a3a transparent;}
+#poker-root.lobby-pick .st-actor{flex:none;display:flex;align-items:center;gap:12px;width:100%;min-height:50px;margin:0;padding:3px 4px;border:0;border-image:none;background:none;box-shadow:none;filter:none;text-shadow:none;text-align:left;font:700 26px/1 'Modesto Condensed',Signika,serif;color:#2b190a;transition:color .15s;}
+#poker-root.lobby-pick .st-actor:hover{color:#6d2113;}
+#poker-root.lobby-pick .st-actor.on{color:#8a1c12;}
+#poker-root.lobby-pick .st-paper :is(.st-actor,.st-find):focus-visible{outline:2px solid #8a5a20;outline-offset:-2px;}
+.lb-seats .st-pic{flex:none;width:42px;height:42px;}
+.lb-seats .st-pic > *{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 8%;background:#2a1c12;box-shadow:0 0 0 2px #6b4520;font-size:22px;color:#ffe2a0;}
+.lb-seats .st-actor.on .st-pic > *{box-shadow:0 0 0 3px #8a1c12;}
+.lb-seats .st-who{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;padding-bottom:2px;}
+.lb-seats .st-funds{flex:none;font:400 15px Signika,sans-serif;color:#4f3618;}
+.lb-seats .st-none{padding:8px 0;font-size:16px;color:#4f3618;}
+
+/* ══ Игрок ждёт Мастера: одна картина посередине */
+#poker-root.lb-wait{grid-template-columns:minmax(0,1fr);--rest:220px;}
+.lb-wait .dle-frame > img{transition-duration:1.2s;}
+
+/* узкое окно: картина с кнопкой сверху, список под ними */
+@container (max-width:700px){
+  #poker-root.lobby-pick{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px;align-items:start;}
+  .lb-games .lb-left{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;text-align:left;justify-items:start;}
+  .lb-games .lb-left .dle-frame{grid-row:1/3;width:clamp(110px,26cqh,190px);}
+  .lb-games .lb-text{align-self:end;}
+  #poker-root.lobby-pick .lb-text h2{font-size:34px;}
+  .lb-games .lb-acts{align-self:start;align-items:flex-start;}
+  .lobby-pick .lb-wait{min-height:30px;}
+  #poker-root.lobby-pick .lb-paper .lb-game{min-height:clamp(30px,5.6cqh,48px);font-size:clamp(22px,4.5cqh,32px);}
+  .lobby-pick .lb-medal{width:clamp(28px,5.4cqh,40px);}
+  #poker-root.lb-wait{grid-template-rows:minmax(0,1fr);align-items:center;}
+  #poker-root.lb-seats{grid-template-rows:minmax(0,1.1fr) minmax(0,1fr);}
+  .lb-seats .st-top{display:flex;align-items:center;gap:16px;padding-bottom:6px;}
+  #poker-root.lb-seats .st-top h2{flex:none;max-width:60%;font-size:26px;padding:0;}
+  #poker-root.lb-seats .st-find{flex:1;min-width:0;height:30px;margin:0;font-size:15px;}
+  #poker-root.lobby-pick .st-actor{min-height:44px;font-size:23px;}
+  .lb-seats .st-pic{width:36px;height:36px;}
+  .lb-seats .lb-lineup{padding-top:2px;}
+  .lb-seats .lb-left{display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr) auto;gap:6px 14px;align-items:center;text-align:left;}
+  .lb-seats .st-scene{grid-column:1/3;height:100%;justify-self:center;}
+  #poker-root.lb-seats .lb-text h2{font-size:30px;}
+  .lb-seats .lb-text p{font-size:14px;}
+  .lb-seats .lb-acts{max-width:min(56cqw,330px);}
+  .lb-seats .st-keys{display:none;}
+}
+@container (max-height:520px){
+  #poker-root.lobby-pick{--rest:200px;}
+  .lobby-pick .lb-left{gap:6px;}
+  #poker-root.lobby-pick .lb-text h2{font-size:32px;}
+  #poker-root.lobby-pick :is(#lobby-start,#lobby-next){min-height:42px;}
+  .lb-seats .st-keys{display:none;}
+}
+/* широкая и низкая сцена: по трое с двух сторон */
+@container (min-aspect-ratio:13/10){
+  .lb-seats .st-seat{--x:17% !important;--y:0% !important;width:32cqw;--m:max(24px,min(51cqh - 28px - 1.25*var(--f),24cqw,32cqh));}
+  .lb-seats .st-seat:nth-child(2){--x:50% !important;}
+  .lb-seats .st-seat:nth-child(3){--x:83% !important;}
+  .lb-seats .st-seat:nth-child(n+4){--y:51% !important;}
+  .lb-seats .st-seat:nth-child(4){--x:83% !important;}
+  .lb-seats .st-seat:nth-child(5){--x:50% !important;}
+}
